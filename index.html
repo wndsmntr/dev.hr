@@ -196,7 +196,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
     <button class="primary" id="apply">Terapkan kriteria</button>
   </section></div>
   </div>
-  <input type="file" id="file" accept="application/pdf,image/*" multiple hidden>
+  <input type="file" id="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
 </div>
 
 <dialog id="dlg">
@@ -216,6 +216,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.innerHTML=""}}
 const SUPABASE_URL="https://hybavwvckijszxrrxpkl.supabase.co",SUPABASE_ANON_KEY="sb_publishable_qBvB9oHZLRpFDjjtB4i_HQ_ixQqBFcf";
 const STATUS=["Baru","Interview HRD","Interview User","Lolos","Ditolak"];
 const DEF={job:{title:"Staff HRD",kw:"recruitment:2\npayroll:2\nbpjs:1\nexcel:1\nonboarding:0\nkomunikasi:0",yrs:2,edu:3},cands:[]};
@@ -224,7 +225,7 @@ const $=id=>document.getElementById(id);
 
 S.cands.forEach(c=>{if(c.status==="Interview")c.status="Interview HRD"});
 function save(){}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function parseKw(j=S.job){return j.kw.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const soft=l[0]==="#";if(soft)l=l.slice(1).trim();const i=l.lastIndexOf(":");let w=0,k=l;if(i>0&&/^\d+$/.test(l.slice(i+1).trim())){w=+l.slice(i+1);k=l.slice(0,i)}return{soft,k:k.trim().toLowerCase(),w:Math.max(0,Math.min(40,w))}})}
 function eduLevel(t){const x=t.toLowerCase();if(/\bs-?3\b|doktor|ph\.?d/.test(x))return 5;if(/\bs-?2\b|magister|master|\bm\.?(sc|m|si|kom)\b/.test(x))return 4;if(/\bs-?1\b|sarjana|bachelor|\bstrata 1\b/.test(x))return 3;if(/\bd-?3\b|diploma/.test(x))return 2;if(/\bsma\b|\bsmk\b|\bma\b/.test(x))return 1;return 0}
@@ -259,9 +260,10 @@ async function readPdf(file){
   return out}
 async function addFiles(files){
   if(S.isHR===false){$("msg").textContent="Akun User tidak dapat mengunggah CV.";return}
-  const list=[...files].filter(f=>/pdf$/i.test(f.name)||f.type==="application/pdf"||/^image\//.test(f.type));
-  if(!list.length){$("msg").textContent="Hanya file PDF atau foto (JPG/PNG) yang bisa diproses.";return}
-  let ok=0,bad=[],noPdf="";
+  const OK=f=>f.size<=10*1024*1024&&(f.type==="application/pdf"||(!f.type&&/\.pdf$/i.test(f.name))||/^image\/(jpeg|png|webp)$/.test(f.type));
+  const list=[...files].filter(OK),rej=[...files].filter(f=>!OK(f)).map(f=>f.name+" (jenis atau ukuran tidak diizinkan)");
+  if(!list.length){$("msg").textContent="Hanya PDF atau foto (JPG, PNG, WebP) maksimal 10 MB per file yang bisa diproses.";return}
+  let ok=0,bad=[...rej],noPdf="";
   for(const f of list){
     $("msg").textContent="Membaca "+f.name+"…";
     try{
@@ -271,7 +273,7 @@ async function addFiles(files){
         name:guessName(text,f.name),email:(text.match(/[\w.+-]+@[\w-]+\.[\w.]+/)||[""])[0],phone:(text.match(/(?:\+62|62|0)8[\d\s-]{8,13}/)||[""])[0].trim()};
       score(c);const dp=dupOf(c);
       if(dp&&!confirm("CV ini tampaknya duplikat: email atau nomor telepon sama dengan "+dp.name+(dp.posisi?" (melamar "+dp.posisi+")":"")+". Tetap tambahkan?")){bad.push(f.name+" (dilewati, diduga duplikat)");continue}
-      {const ext=(f.name.match(/\.\w+$/)||[".pdf"])[0].toLowerCase(),up=await sb.storage.from("cv").upload(c.id+ext,f,{contentType:f.type||"application/pdf",upsert:true});if(!up.error)c.pdf=c.id+ext;else noPdf=up.error.message}S.cands.push(c);await dbSaveCand(c);ok++
+      {const mime=/^image\//.test(f.type)?f.type:"application/pdf",ext={"application/pdf":".pdf","image/jpeg":".jpg","image/png":".png","image/webp":".webp"}[mime],up=await sb.storage.from("cv").upload(c.id+ext,f,{contentType:mime,upsert:true});if(!up.error)c.pdf=c.id+ext;else noPdf=up.error.message}S.cands.push(c);await dbSaveCand(c);ok++
     }catch(e){bad.push(f.name+" (gagal dibaca)")}
   }
   $("msg").textContent=ok+" CV berhasil diproses."+(bad.length?" Gagal: "+bad.join(", ")+".":"")+(noPdf?" PDF asli tidak tersimpan ("+noPdf+").":"");
@@ -436,7 +438,7 @@ async function showAdmin(){
 function backup(){const d={dibuat:new Date().toISOString(),posisi:S.jobs,kandidat:S.cands.map(toRow)};const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:"application/json"}));a.download="cadangan-screening-"+today()+".json";a.click();$("msg").textContent="Cadangan diunduh: "+S.cands.length+" kandidat. File CV asli tidak ikut terunduh."}
 function onRt(p){
   if(p.eventType==="DELETE"){const id=p.old.id;if(S.cands.some(c=>c.id===id)){S.cands=S.cands.filter(c=>c.id!==id);if(openId===id){openId=null;if($("cand").open)$("cand").close()}render()}return}
-  const n=fromRow(p.new),i=S.cands.findIndex(c=>c.id===n.id);
+  if(!/^[\w-]+$/.test(p.new.id))return;const n=fromRow(p.new),i=S.cands.findIndex(c=>c.id===n.id);
   if(i<0){score(n);S.cands.push(n);render();return}
   const cur=S.cands[i],a=document.activeElement;
   if(cur._t||(a&&a.dataset&&a.dataset.id===n.id))return;
@@ -611,7 +613,7 @@ async function startApp(){
   S.job=S.jobs[0];
   const c=await sb.from("candidates").select("*").order("created_at");
   if(c.error){dbErr(c.error);return}
-  S.cands=c.data.map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();await loadSettings();startRealtime();noticeExpired()}
+  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();await loadSettings();startRealtime();noticeExpired()}
 function showLogin(){$("login").hidden=false;$("shell").hidden=true;$("logout").hidden=true;$("tools").hidden=true;if(rtCh){sb.removeChannel(rtCh);rtCh=null}}
 $("loginBtn").onclick=async()=>{
   $("lmsg").textContent="";const em=$("em").value.trim().toLowerCase(),pw=$("pw").value;
