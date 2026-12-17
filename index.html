@@ -184,6 +184,8 @@ dialog#cand[open]{display:flex;flex-direction:column}
 .reason{font-size:12px;color:var(--muted);margin:2px 0 6px}
 .decbox{border-left:4px solid var(--muted);border-radius:8px;padding:8px 12px 12px;margin:12px 0;background:var(--surface);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .decbox.Lolos{border-left-color:var(--ok)}.decbox.Ditolak{border-left-color:var(--bad)}
+.accrow{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;margin:0;font-size:14px;color:var(--ink)}
+.accrow input{width:auto}
 </style>
 </head>
 <body>
@@ -203,6 +205,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
         <button class="nav" id="nvCand" data-view="cand">Kandidat</button>
         <button class="nav" id="nvPos" data-view="pos">Posisi dan kriteria</button>
         <button class="nav" id="bTpl">Template pesan</button>
+        <button class="nav" id="bAkses">Akses user</button>
       </div>
       <div id="tools" hidden>
         <button class="navhead" data-grp="g2" aria-expanded="true">Pengaturan <span>▾</span></button>
@@ -469,7 +472,7 @@ function showTpl(){
 function expiredList(){const m=+((S.settings||{}).retensi_bulan||12),cut=new Date();cut.setMonth(cut.getMonth()-m);return S.cands.filter(c=>["Baru","Ditolak"].includes(c.status)&&!ex(c).talent&&ex(c).tglMelamar&&new Date(ex(c).tglMelamar)<cut)}
 function noticeExpired(){if(S.admin){const n=expiredList().length;if(n)$("msg").textContent=n+" kandidat melewati masa simpan data. Buka menu Admin untuk menghapusnya."}}
 let adminNote="";
-function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup"].forEach(id=>{$(id).hidden=!hr});document.body.classList.toggle("roleuser",!hr)}
+function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses"].forEach(id=>{$(id).hidden=!hr});document.body.classList.toggle("roleuser",!hr)}
 async function invokeAdmin(body){
   const{data,error}=await sb.functions.invoke("buat-akun",{body});
   if(error){let m=error.message;try{if(error.context){if(error.context.status===404)m="Fungsi buat-akun belum dipasang di Supabase.";else{const j=await error.context.json();if(j.error)m=j.error}}}catch(_){}return m}
@@ -512,17 +515,17 @@ function onRt(p){
   if(cur._t||(a&&a.dataset&&a.dataset.id===n.id))return;
   score(n);S.cands[i]=n;render();if(openId===n.id&&!modalBusy())renderModal()}
 async function onRtPos(){const j=await sb.from("positions").select("*").order("created_at");if(j.error||!j.data.length)return;const cur=S.job&&S.job.id;S.jobs=j.data.map(r=>({id:r.id,title:r.title,kw:r.kw||"",yrs:r.yrs,edu:r.edu}));S.job=S.jobs.find(x=>x.id===cur)||S.jobs[0];S.cands.forEach(score);fillPos();render()}
-function startRealtime(){if(rtCh)sb.removeChannel(rtCh);rtCh=sb.channel("sync").on("postgres_changes",{event:"*",schema:"public",table:"candidates"},onRt).on("postgres_changes",{event:"*",schema:"public",table:"positions"},onRtPos).subscribe()}
+function startRealtime(){if(rtCh)sb.removeChannel(rtCh);rtCh=sb.channel("sync").on("postgres_changes",{event:"*",schema:"public",table:"candidates"},onRt).on("postgres_changes",{event:"*",schema:"public",table:"positions"},onRtPos).on("postgres_changes",{event:"*",schema:"public",table:"candidate_access"},onRtAcc).subscribe()}
 let installEv=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e;$("bInstall").hidden=false});
 window.addEventListener("appinstalled",()=>{installEv=null;$("bInstall").hidden=true;$("msg").textContent="Aplikasi berhasil dipasang."});
 $("bInstall").onclick=async()=>{if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;$("bInstall").hidden=true};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-$("bTpl").onclick=showTpl;$("bBackup").onclick=backup;$("bAdmin").onclick=showAdmin;
+$("bTpl").onclick=showTpl;$("bAkses").onclick=showAkses;$("bBackup").onclick=backup;$("bAdmin").onclick=showAdmin;
 function waNum(p){const d=(p||"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("62"))return d;if(d.startsWith("0"))return"62"+d.slice(1);if(d.startsWith("8"))return"62"+d;return d}
 function waLink(c){const n=waNum(c.phone);if(!n)return"";const t=encodeURIComponent("Halo "+c.name+", kami dari HRD terkait lamaran Anda untuk posisi "+(c.posisi||S.job.title)+". ");return `<a class="wa" href="https://wa.me/${n}?text=${t}" target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>`}
 let qText="",talentOnly=false,view="cand";
-const TABS=[["profil","Profil"],["catatan","Catatan"],["cv","CV"],["interview","Interview"],["ref","Referensi"],["pesan","Pesan"]];
+const TABS=[["profil","Profil"],["catatan","Catatan"],["cv","CV"],["interview","Interview"],["ref","Referensi"],["pesan","Pesan"],["akses","Akses User"]];
 const avc=n=>"hsl("+([...(n||"?")].reduce((q,ch)=>q+ch.charCodeAt(0),0)%360)+" 52% 42%)";
 const initials=n=>(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const posList=()=>[...new Set([...(S.jobs||[]).map(j=>j.title),...S.cands.map(x=>x.posisi)].filter(Boolean))];
@@ -542,7 +545,7 @@ function render(){
   $("fpos").innerHTML=`<option value="">Semua posisi</option>`+posList().map(x=>`<option value="${esc(x)}" ${x===posFilter?"selected":""}>${esc(x)}</option>`).join("");
   $("tbtn").classList.toggle("on",talentOnly);$("tbtn").textContent="Talent pool ("+S.cands.filter(c=>ex(c).talent).length+")";
   const bl=$("board").scrollLeft,sc=[...document.querySelectorAll(".cards")].map(x=>x.scrollTop);
-  if(!S.cands.length){$("board").innerHTML=`<div class="empty panel" style="flex:1"><b>Belum ada kandidat</b><p>Upload CV (PDF atau foto) untuk mulai screening. Kartu kandidat bisa digeser antar kolom untuk mengubah tahapnya.</p><button class="primary" data-act="upload">+ Upload CV</button></div>`;return}
+  if(!S.cands.length){$("board").innerHTML=`<div class="empty panel" style="flex:1">${S.isHR===false?"<b>Belum ada kandidat untuk Anda</b><p>HRD belum membagikan kandidat ke akun ini.</p>":`<b>Belum ada kandidat</b><p>Upload CV (PDF atau foto) untuk mulai screening. Kartu kandidat bisa digeser antar kolom untuk mengubah tahapnya.</p><button class="primary" data-act="upload">+ Upload CV</button>`}</div>`;return}
   $("board").innerHTML=STATUS.map(st=>{const a=cs.filter(c=>c.status===st);return `<section class="col" data-col="${st}"><div class="colhead"><span class="dot d-${st.replace(" ","")}"></span><b>${st}</b><span class="cnt">${a.length}</span></div><div class="cards">${a.map(cardHtml).join("")||'<div class="colempty">Tidak ada kandidat</div>'}</div></section>`}).join("");
   $("board").scrollLeft=bl;document.querySelectorAll(".cards").forEach((x,i)=>{x.scrollTop=sc[i]||0})}
 function meNm(){const em=S.email||"";return (em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase())}
@@ -579,7 +582,53 @@ function catatanTab(c){
   <div class="sumsec">Catatan User (${us.length})</div>${us.map(n=>noteItem(c,n)).join("")||'<p class="sub">Belum ada catatan dari User.</p>'}`}
 function reasonHtml(c){
   const x=ex(c),nn=(x.catatan||[]).length+(c.note?1:0),r=(c.status==="Lolos"||c.status==="Ditolak")&&x.alasan?`<div class="reason" title="${esc(x.alasan)}">${esc(x.alasan.length>70?x.alasan.slice(0,70)+"…":x.alasan)}${x.alasanOleh?" ("+esc(x.alasanOleh)+")":""}</div>`:"";
-  return r+(nn?`<div class="tags"><span class="tag">Catatan ${nn}</span></div>`:"")}
+  const na=S.isHR===false?0:(S.acc||[]).filter(a=>a.candidate_id===c.id).length;return r+(nn||na?`<div class="tags">${nn?`<span class="tag">Catatan ${nn}</span>`:""}${na?`<span class="tag info">Dibagikan ke ${na} user</span>`:""}</div>`:"")}
+async function loadAccess(){
+  if(S.isHR===false)return;
+  const u=await sb.from("profiles").select("id,email,role,approved").eq("role","user").eq("approved",true).order("email");
+  const a=await sb.from("candidate_access").select("*");
+  S.users=u.error?[]:u.data;S.acc=a.error?[]:a.data;
+  if(a.error)$("msg").textContent="Fitur akses user belum aktif: jalankan akses-kandidat.sql di Supabase.";
+  render()}
+async function reloadCands(){
+  const c=await sb.from("candidates").select("*").order("created_at");if(c.error){dbErr(c.error);return}
+  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);
+  if(openId&&!S.cands.some(x=>x.id===openId)){openId=null;if($("cand").open)$("cand").close()}
+  render()}
+async function onRtAcc(){if(S.isHR===false)await reloadCands();else{await loadAccess();if(openId&&S.tab==="akses"&&!modalBusy())renderModal()}}
+async function setAccess(cid,uid,on){
+  if(on){const{error}=await sb.from("candidate_access").upsert({candidate_id:cid,user_id:uid},{onConflict:"candidate_id,user_id",ignoreDuplicates:true});if(error){dbErr(error);return}S.acc.push({candidate_id:cid,user_id:uid})}
+  else{const{error}=await sb.from("candidate_access").delete().eq("candidate_id",cid).eq("user_id",uid);if(error){dbErr(error);return}S.acc=S.acc.filter(a=>!(a.candidate_id===cid&&a.user_id===uid))}
+  render()}
+function aksesTab(c){
+  if(!S.users||!S.users.length)return '<p class="sub">Belum ada akun dengan peran User yang aktif. Buat akunnya lewat menu Admin.</p>';
+  return `<p class="hint">Hanya akun User yang dicentang di bawah yang bisa melihat kandidat ini. HRD dan admin selalu melihat semua kandidat.</p><div style="border:1px solid var(--line);border-radius:8px;margin-top:8px">${S.users.map(u=>`<label class="accrow"><input type="checkbox" data-accu="${u.id}" data-id="${c.id}" ${S.acc.some(a=>a.candidate_id===c.id&&a.user_id===u.id)?"checked":""}>${esc(u.email)}</label>`).join("")}</div>`}
+function showAkses(){
+  if(!S.users||!S.users.length){showGen('<h2>Akses user ke kandidat</h2><p class="sub">Belum ada akun dengan peran User yang aktif. Buat akunnya lewat menu Admin, lalu kembali ke sini.</p>');return}
+  let uid=S._accU&&S.users.some(u=>u.id===S._accU)?S._accU:S.users[0].id,sel=new Set(),q="";
+  const load=()=>{sel=new Set(S.acc.filter(a=>a.user_id===uid).map(a=>a.candidate_id))};load();
+  showGen(`<h2>Akses user ke kandidat</h2><p class="hint">Akun User hanya melihat kandidat yang Anda centang di sini. Kandidat baru tidak otomatis dibagikan.</p>
+  <label for="accUser">Akun User</label><select id="accUser">${S.users.map(u=>`<option value="${u.id}" ${u.id===uid?"selected":""}>${esc(u.email)}</option>`).join("")}</select>
+  <input type="search" id="accQ" placeholder="Cari kandidat atau posisi" style="margin-top:10px">
+  <div class="sub" style="margin:8px 0" id="accCnt"></div>
+  <div id="accList" style="max-height:42vh;overflow:auto;border:1px solid var(--line);border-radius:8px"></div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="accAll">Pilih semua yang tampil</button><button id="accNone">Kosongkan yang tampil</button><button class="primary" id="accSave">Simpan akses</button></p><p class="hint" id="accMsg"></p>`);
+  const vis=()=>S.cands.filter(c=>!q||(c.name+" "+(c.posisi||"")).toLowerCase().includes(q));
+  const cnt=()=>{$("accCnt").textContent=sel.size+" dari "+S.cands.length+" kandidat dipilih untuk akun ini."};
+  const draw=()=>{$("accList").innerHTML=vis().map(c=>`<label class="accrow"><input type="checkbox" data-c="${c.id}" ${sel.has(c.id)?"checked":""}><span><b>${esc(c.name)}</b> <span class="sub">${esc(c.posisi||"")}, ${esc(c.status)}</span></span></label>`).join("")||'<p class="sub" style="padding:12px">Tidak ada kandidat.</p>';cnt()};
+  draw();
+  $("genbody").oninput=e=>{if(e.target.id==="accQ"){q=e.target.value.trim().toLowerCase();draw()}};
+  $("genbody").onchange=e=>{const el=e.target;if(el.id==="accUser"){uid=el.value;S._accU=uid;load();draw()}else if(el.dataset.c){if(el.checked)sel.add(el.dataset.c);else sel.delete(el.dataset.c);cnt()}};
+  $("genbody").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+    if(b.id==="accAll"){vis().forEach(c=>sel.add(c.id));draw()}
+    else if(b.id==="accNone"){vis().forEach(c=>sel.delete(c.id));draw()}
+    else if(b.id==="accSave"){
+      const cur=new Set(S.acc.filter(a=>a.user_id===uid).map(a=>a.candidate_id)),add=[...sel].filter(x=>!cur.has(x)),rem=[...cur].filter(x=>!sel.has(x)),say=t=>{$("accMsg").textContent=t};
+      b.disabled=true;say("Menyimpan…");
+      if(add.length){const{error}=await sb.from("candidate_access").upsert(add.map(c=>({candidate_id:c,user_id:uid})),{onConflict:"candidate_id,user_id",ignoreDuplicates:true});if(error){say("Gagal: "+error.message);b.disabled=false;return}}
+      if(rem.length){const{error}=await sb.from("candidate_access").delete().eq("user_id",uid).in("candidate_id",rem);if(error){say("Gagal: "+error.message);b.disabled=false;return}}
+      S.acc=[...S.acc.filter(a=>a.user_id!==uid),...[...sel].map(c=>({candidate_id:c,user_id:uid}))];
+      b.disabled=false;say("Tersimpan: "+add.length+" ditambahkan, "+rem.length+" dicabut.");render()}}}
 function renderMe(){
   const em=S.email||"",nm=(em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase());
   $("meAv").textContent=initials(nm);$("meAv").style.background=avc(nm);
@@ -607,13 +656,13 @@ function profilTab(c){
   ${decisionCard(c)}
   ${extraHtml(c)}
   <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button data-sum="${c.id}">Lihat rangkuman CV</button><button class="danger" data-del="${c.id}">Hapus kandidat</button></p>`}
-function tabHtml(c){switch(S.tab){case"catatan":return catatanTab(c);case"cv":return cvTab(c);case"interview":return stagesHtml(c);case"ref":return refsHtml(c);case"pesan":return msgHtml(c)+'<p class="hint">Undangan interview per tahap ada di tab Interview.</p>';default:return profilTab(c)}}
+function tabHtml(c){switch(S.tab){case"akses":return aksesTab(c);case"catatan":return catatanTab(c);case"cv":return cvTab(c);case"interview":return stagesHtml(c);case"ref":return refsHtml(c);case"pesan":return msgHtml(c)+'<p class="hint">Undangan interview per tahap ada di tab Interview.</p>';default:return profilTab(c)}}
 function renderModal(){
   const c=S.cands.find(x=>x.id===openId);if(!c){if($("cand").open)$("cand").close();return}
   const sc=$("mbody").scrollTop;
   $("mhead").innerHTML=`<span class="av big" style="background:${avc(c.name)}">${esc(initials(c.name))}</span><div class="mt"><h2>${esc(c.name)}</h2><div class="sub">${esc(c.posisi||"Bagian belum diisi")}</div></div><button id="mclose" data-act="mclose" aria-label="Tutup">✕</button>`;
   $("msteps").innerHTML=STATUS.map(st=>`<button class="step ${st===c.status?"on d-"+st.replace(" ",""):""}" data-setst="${st}">${st}</button>`).join("");
-  $("mtabs").innerHTML=TABS.map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
+  $("mtabs").innerHTML=TABS.filter(t=>t[0]!=="akses"||S.isHR!==false).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
   $("mbody").innerHTML=tabHtml(c);$("mbody").scrollTop=sc;
   if(S.tab==="cv")cvLink(c)}
 document.addEventListener("click",e=>{
@@ -641,6 +690,7 @@ document.addEventListener("click",e=>{
   else if(d.del){if(confirm("Hapus kandidat ini beserta file CV-nya?")){dbDel(d.del);S.cands=S.cands.filter(c=>c.id!==d.del);openId=null;if($("cand").open)$("cand").close();render()}}
 });
 document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
+  if(d.accu){setAccess(d.id,d.accu,el.checked);return}
   if(el.classList.contains("cardst")){setStatus(d.id,el.value);return}
   if(d.xf){if(el.type==="checkbox"){render();renderModal()}return}
   if(d.rf){if(el.tagName==="SELECT")render();return}
@@ -734,7 +784,7 @@ async function startApp(){
   S.job=S.jobs[0];
   const c=await sb.from("candidates").select("*").order("created_at");
   if(c.error){dbErr(c.error);return}
-  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();setView("dash");await loadSettings();startRealtime();noticeExpired()}
+  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();setView("dash");await loadSettings();await loadAccess();startRealtime();noticeExpired()}
 function showLogin(){$("login").hidden=false;$("shell").hidden=true;$("logout").hidden=true;$("tools").hidden=true;if(rtCh){sb.removeChannel(rtCh);rtCh=null}}
 $("loginBtn").onclick=async()=>{
   $("lmsg").textContent="";const em=$("em").value.trim().toLowerCase(),pw=$("pw").value;
