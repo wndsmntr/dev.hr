@@ -171,6 +171,13 @@ dialog#cand[open]{display:flex;flex-direction:column}
   .col{flex:1 1 0;min-width:200px;display:flex;flex-direction:column;min-height:0}
   .cards{flex:1;max-height:none;min-height:0}
 }
+
+.me{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:6px 8px 14px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.mei{min-width:0}
+.mei b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mail{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.merole{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.mebtn{grid-column:1/-1;margin-top:8px;padding:6px 10px;font-size:13px}
 </style>
 </head>
 <body>
@@ -178,7 +185,11 @@ dialog#cand[open]{display:flex;flex-direction:column}
 <h2>Masuk</h2><label for="em">Email</label><input type="text" id="em" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email"><label for="pw">Kata sandi</label><input type="password" id="pw" autocomplete="current-password" autocapitalize="none" autocorrect="off"><p id="lmsg" class="hint"></p><button class="primary" id="loginBtn">Masuk</button><p class="hint">Belum punya akun? Hubungi admin HRD.</p></section></div>
 <div id="shell" hidden>
   <aside id="side">
-    <div class="brand"><span class="logo">C</span>Screening CV</div>
+    <div class="me">
+      <span class="av big" id="meAv">?</span>
+      <div class="mei"><div class="merole" id="meRole"></div><b id="meName">Pengguna</b><div class="sub mail" id="meMail"></div></div>
+      <button class="mebtn" id="logout">Keluar</button>
+    </div>
     <nav class="navg">
       <button class="nav on" id="nvDash" data-view="dash">Dashboard</button>
       <button class="navhead" data-grp="g1" aria-expanded="true">Screening CV <span>▾</span></button>
@@ -193,7 +204,6 @@ dialog#cand[open]{display:flex;flex-direction:column}
           <button class="nav" id="bBackup">Cadangan data</button>
           <button class="nav" id="bAdmin" hidden>Admin</button>
           <button class="nav" id="bInstall" hidden>Pasang di komputer</button>
-          <button class="nav" id="logout">Keluar</button>
         </div>
       </div>
     </nav>
@@ -528,6 +538,11 @@ function render(){
   $("board").innerHTML=STATUS.map(st=>{const a=cs.filter(c=>c.status===st);return `<section class="col" data-col="${st}"><div class="colhead"><span class="dot d-${st.replace(" ","")}"></span><b>${st}</b><span class="cnt">${a.length}</span></div><div class="cards">${a.map(cardHtml).join("")||'<div class="colempty">Tidak ada kandidat</div>'}</div></section>`}).join("");
   $("board").scrollLeft=bl;document.querySelectorAll(".cards").forEach((x,i)=>{x.scrollTop=sc[i]||0})}
 function setStatus(id,val){const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;c.status=val;stampDecision(c);dbSaveCand(c);render();if(openId===id)renderModal();$("msg").textContent=c.name+" dipindah ke "+val+"."}
+function renderMe(){
+  const em=S.email||"",nm=(em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase());
+  $("meAv").textContent=initials(nm);$("meAv").style.background=avc(nm);
+  $("meName").textContent=nm;$("meMail").textContent=em;$("meMail").title=em;
+  $("meRole").textContent=S.role==="admin"?"Admin":S.role==="user"?"User":"HRD"}
 function navActive(){$("nvDash").classList.toggle("on",view==="dash");$("nvCand").classList.toggle("on",view==="cand"||view==="talent");$("nvPos").classList.toggle("on",view==="pos")}
 function closeMenu(){$("side").classList.remove("open");$("scrim").classList.remove("on")}
 function setView(v){
@@ -667,7 +682,7 @@ async function startApp(){
   const u=(await sb.auth.getUser()).data.user;
   const pr=u?await sb.from("profiles").select("*").eq("id",u.id).maybeSingle():{};
   if(pr.error||!pr.data||!pr.data.approved){const m=pr.error?"Gagal memuat profil akun: "+pr.error.message:!pr.data?"Profil akun belum terbentuk. Minta admin menjalankan cek-akun.sql di Supabase.":"Akun Anda belum aktif atau dinonaktifkan. Hubungi admin.";await sb.auth.signOut();showLogin();$("lmsg").textContent=m;return}
-  $("login").hidden=true;$("shell").hidden=false;$("logout").hidden=false;$("tools").hidden=false;S.admin=!!pr.data.is_admin;$("bAdmin").hidden=!S.admin;S.role=pr.data.is_admin?"admin":(pr.data.role||"hrd");S.isHR=S.role!=="user";applyRole();$("msg").textContent="Memuat data…";
+  $("login").hidden=true;$("shell").hidden=false;$("logout").hidden=false;$("tools").hidden=false;S.admin=!!pr.data.is_admin;$("bAdmin").hidden=!S.admin;S.role=pr.data.is_admin?"admin":(pr.data.role||"hrd");S.isHR=S.role!=="user";applyRole();S.email=u.email||"";renderMe();$("msg").textContent="Memuat data…";
   const j=await sb.from("positions").select("*").order("created_at");
   if(j.error){dbErr(j.error);return}
   S.jobs=j.data.map(r=>({id:r.id,title:r.title,kw:r.kw||"",yrs:r.yrs,edu:r.edu}));
