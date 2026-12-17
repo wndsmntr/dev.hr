@@ -186,6 +186,12 @@ dialog#cand[open]{display:flex;flex-direction:column}
 .decbox.Lolos{border-left-color:var(--ok)}.decbox.Ditolak{border-left-color:var(--bad)}
 .accrow{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;margin:0;font-size:14px;color:var(--ink)}
 .accrow input{width:auto}
+
+.roleuser .cardst,.roleuser #tbtn,.roleuser [data-inv]{display:none!important}
+.roleuser details.stage[data-sk$="|HRD"]{display:none}
+.roleuser .board{display:block;overflow-y:auto}
+.roleuser .col{max-width:none}
+.roleuser .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));max-height:none;overflow:visible}
 </style>
 </head>
 <body>
@@ -472,7 +478,7 @@ function showTpl(){
 function expiredList(){const m=+((S.settings||{}).retensi_bulan||12),cut=new Date();cut.setMonth(cut.getMonth()-m);return S.cands.filter(c=>["Baru","Ditolak"].includes(c.status)&&!ex(c).talent&&ex(c).tglMelamar&&new Date(ex(c).tglMelamar)<cut)}
 function noticeExpired(){if(S.admin){const n=expiredList().length;if(n)$("msg").textContent=n+" kandidat melewati masa simpan data. Buka menu Admin untuk menghapusnya."}}
 let adminNote="";
-function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses"].forEach(id=>{$(id).hidden=!hr});document.body.classList.toggle("roleuser",!hr)}
+function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses","nvDash"].forEach(id=>{$(id).hidden=!hr});$("tools").hidden=!hr;document.body.classList.toggle("roleuser",!hr)}
 async function invokeAdmin(body){
   const{data,error}=await sb.functions.invoke("buat-akun",{body});
   if(error){let m=error.message;try{if(error.context){if(error.context.status===404)m="Fungsi buat-akun belum dipasang di Supabase.";else{const j=await error.context.json();if(j.error)m=j.error}}}catch(_){}return m}
@@ -534,7 +540,7 @@ function cardHtml(c){
   const x=ex(c),tot=c.d.hit.length+c.d.miss.length;
   const jdl=STG.map(t=>{const j=jd(c,t);return j.tgl?`<span class="tag">${t} ${esc(fmtTgl(j.tgl,j.jam))}</span>`:""}).join("");
   const nv=STG.map(t=>{const a=avgN(nl(c,t));return a?`<span class="tag">Nilai ${t} ${a.toFixed(1)}</span>`:""}).join("");
-  return `<article class="card" draggable="true" data-card="${c.id}" tabindex="0">
+  return `<article class="card" draggable="${S.isHR===false?"false":"true"}" data-card="${c.id}" tabindex="0">
     <div class="chead"><span class="av" style="background:${avc(c.name)}">${esc(initials(c.name))}</span><div class="cn"><b>${esc(c.name)}</b><div class="sub">${esc(c.posisi||"Bagian belum diisi")}</div></div></div>
     <div class="tags"><span class="tag">${c.d.hit.length}/${tot} kriteria</span>${c.d.y?`<span class="tag">${c.d.y} thn</span>`:""}${jdl}${nv}${(c.refs||[]).length?`<span class="tag">Referensi ${c.refs.length}</span>`:""}${dupOf(c)?`<span class="tag warn">Mungkin ganda</span>`:""}${x.talent?`<span class="tag info">Talent pool${x.label?": "+esc(x.label):""}</span>`:""}</div>
     ${reasonHtml(c)}<div class="cfoot"><select class="cardst" data-id="${c.id}" aria-label="Pindah status">${STATUS.map(st=>`<option ${st===c.status?"selected":""}>${st}</option>`).join("")}</select>${waLink(c)}</div></article>`}
@@ -546,7 +552,7 @@ function render(){
   $("tbtn").classList.toggle("on",talentOnly);$("tbtn").textContent="Talent pool ("+S.cands.filter(c=>ex(c).talent).length+")";
   const bl=$("board").scrollLeft,sc=[...document.querySelectorAll(".cards")].map(x=>x.scrollTop);
   if(!S.cands.length){$("board").innerHTML=`<div class="empty panel" style="flex:1">${S.isHR===false?"<b>Belum ada kandidat untuk Anda</b><p>HRD belum membagikan kandidat ke akun ini.</p>":`<b>Belum ada kandidat</b><p>Upload CV (PDF atau foto) untuk mulai screening. Kartu kandidat bisa digeser antar kolom untuk mengubah tahapnya.</p><button class="primary" data-act="upload">+ Upload CV</button>`}</div>`;return}
-  $("board").innerHTML=STATUS.map(st=>{const a=cs.filter(c=>c.status===st);return `<section class="col" data-col="${st}"><div class="colhead"><span class="dot d-${st.replace(" ","")}"></span><b>${st}</b><span class="cnt">${a.length}</span></div><div class="cards">${a.map(cardHtml).join("")||'<div class="colempty">Tidak ada kandidat</div>'}</div></section>`}).join("");
+  $("board").innerHTML=(S.isHR===false?["Interview User"]:STATUS).map(st=>{const a=cs.filter(c=>c.status===st);return `<section class="col" data-col="${st}"><div class="colhead"><span class="dot d-${st.replace(" ","")}"></span><b>${st}</b><span class="cnt">${a.length}</span></div><div class="cards">${a.map(cardHtml).join("")||'<div class="colempty">Tidak ada kandidat</div>'}</div></section>`}).join("");
   $("board").scrollLeft=bl;document.querySelectorAll(".cards").forEach((x,i)=>{x.scrollTop=sc[i]||0})}
 function meNm(){const em=S.email||"";return (em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase())}
 function fmtDT(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("id-ID",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}
@@ -555,7 +561,7 @@ function applyStatus(c,val,alasan){
   if(val==="Lolos"||val==="Ditolak"){if(alasan!==undefined){x.alasan=alasan;x.alasanOleh=meNm();x.alasanEmail=S.email||"";x.alasanTgl=new Date().toISOString()}}
   else{x.alasan="";x.alasanOleh="";x.alasanEmail="";x.alasanTgl=""}
   dbSaveCand(c);render();if(openId===c.id)renderModal();$("msg").textContent=c.name+" dipindah ke "+val+"."}
-function setStatus(id,val){const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;if(val==="Lolos"||val==="Ditolak"){askDecision(c,val);return}applyStatus(c,val)}
+function setStatus(id,val){if(S.isHR===false)return;const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;if(val==="Lolos"||val==="Ditolak"){askDecision(c,val);return}applyStatus(c,val)}
 function askDecision(c,val){
   const lolos=val==="Lolos",pre=lolos?["Memenuhi kualifikasi","Hasil interview baik","Cocok dengan kebutuhan tim","Referensi positif"]:["Kualifikasi belum sesuai","Pengalaman kurang","Hasil interview kurang","Ekspektasi gaji tidak sesuai","Tidak hadir interview","Memilih kandidat lain"];
   showGen(`<h2>${lolos?"Keterangan diloloskan":"Alasan ditolak"}: ${esc(c.name)}</h2><p class="hint">Keterangan ini tersimpan bersama nama Anda (${esc(meNm())}) dan waktunya. Pilih alasan cepat atau tulis sendiri.</p><div>${pre.map(q=>`<button class="chip" data-pre="${esc(q)}">${esc(q)}</button>`).join("")}</div><label for="decTxt">Keterangan</label><textarea id="decTxt" style="min-height:90px"></textarea><p class="hint" id="decErr" style="color:var(--bad)"></p><p><button class="primary" id="decOk">Simpan dan pindahkan ke ${val}</button></p>`);
@@ -637,9 +643,10 @@ function renderMe(){
 function navActive(){$("nvDash").classList.toggle("on",view==="dash");$("nvCand").classList.toggle("on",view==="cand"||view==="talent");$("nvPos").classList.toggle("on",view==="pos")}
 function closeMenu(){$("side").classList.remove("open");$("scrim").classList.remove("on")}
 function setView(v){
+  if(S.isHR===false&&(v==="dash"||v==="pos"||v==="talent"))v="cand";
   view=v;talentOnly=(v==="talent");const cv=(v==="cand"||v==="talent");
   $("vDash").hidden=(v!=="dash");$("vCand").hidden=!cv;$("vPos").hidden=(v!=="pos");
-  $("upBtn").hidden=!cv||S.isHR===false;$("dropPos").hidden=!cv;
+  $("upBtn").hidden=!cv||S.isHR===false;$("dropPos").hidden=!cv||S.isHR===false;
   $("vtitle").textContent={dash:"Dashboard",pos:"Posisi dan kriteria",talent:"Talent pool"}[v]||"Kandidat";
   navActive();render();closeMenu();window.scrollTo(0,0)}
 function modalBusy(){const a=document.activeElement;return !!(a&&$("cand").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
@@ -661,9 +668,10 @@ function renderModal(){
   const c=S.cands.find(x=>x.id===openId);if(!c){if($("cand").open)$("cand").close();return}
   const sc=$("mbody").scrollTop;
   $("mhead").innerHTML=`<span class="av big" style="background:${avc(c.name)}">${esc(initials(c.name))}</span><div class="mt"><h2>${esc(c.name)}</h2><div class="sub">${esc(c.posisi||"Bagian belum diisi")}</div></div><button id="mclose" data-act="mclose" aria-label="Tutup">✕</button>`;
-  $("msteps").innerHTML=STATUS.map(st=>`<button class="step ${st===c.status?"on d-"+st.replace(" ",""):""}" data-setst="${st}">${st}</button>`).join("");
-  $("mtabs").innerHTML=TABS.filter(t=>t[0]!=="akses"||S.isHR!==false).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
+  $("msteps").innerHTML=S.isHR===false?"":STATUS.map(st=>`<button class="step ${st===c.status?"on d-"+st.replace(" ",""):""}" data-setst="${st}">${st}</button>`).join("");
+  $("mtabs").innerHTML=TABS.filter(t=>S.isHR!==false||!["akses","ref","pesan"].includes(t[0])).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
   $("mbody").innerHTML=tabHtml(c);$("mbody").scrollTop=sc;
+  if(S.isHR===false)$("mbody").querySelectorAll('[data-sec="j"],[data-xf],#nm,#ps,[data-accu]').forEach(el=>{el.disabled=true});
   if(S.tab==="cv")cvLink(c)}
 document.addEventListener("click",e=>{
   if(e.target===$("cand")){$("cand").close();return}
@@ -784,7 +792,7 @@ async function startApp(){
   S.job=S.jobs[0];
   const c=await sb.from("candidates").select("*").order("created_at");
   if(c.error){dbErr(c.error);return}
-  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();setView("dash");await loadSettings();await loadAccess();startRealtime();noticeExpired()}
+  S.cands=c.data.filter(r=>/^[\w-]+$/.test(r.id)).map(fromRow);S.cands.forEach(score);$("msg").textContent="";fillPos();fill();render();setView(S.isHR===false?"cand":"dash");await loadSettings();await loadAccess();startRealtime();noticeExpired();clearInterval(window._poll);if(S.isHR===false)window._poll=setInterval(()=>{if(!document.hidden&&!modalBusy())reloadCands()},45000)}
 function showLogin(){$("login").hidden=false;$("shell").hidden=true;$("logout").hidden=true;$("tools").hidden=true;if(rtCh){sb.removeChannel(rtCh);rtCh=null}}
 $("loginBtn").onclick=async()=>{
   $("lmsg").textContent="";const em=$("em").value.trim().toLowerCase(),pw=$("pw").value;
