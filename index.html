@@ -579,7 +579,7 @@ function decisionCard(c){
   return `<div class="decbox ${c.status}"><label for="alasan-${c.id}">Keterangan ${c.status==="Lolos"?"diloloskan":"ditolak"}</label><textarea id="alasan-${c.id}" data-id="${c.id}" data-xf="alasan" style="min-height:70px">${esc(x.alasan||"")}</textarea><p class="sub" style="margin:4px 0 0">${x.alasanOleh?"Diputuskan oleh <b>"+esc(x.alasanOleh)+"</b> ("+esc(x.alasanEmail||"")+"), "+esc(fmtDT(x.alasanTgl)):"Belum ada keterangan. Tulis alasannya di atas."}</p></div>`}
 function noteItem(c,n){
   const mine=(n.email&&n.email===S.email)||S.role==="admin";
-  return `<div class="note"><div class="sub"><span class="badge" style="color:var(--${n.peran==="user"?"warn":"info"})">${n.peran==="user"?"User":"HRD"}</span> <b>${esc(n.oleh||"-")}</b>${n.email?" ("+esc(n.email)+")":""}, ${esc(fmtDT(n.tgl))}</div><div class="ntxt">${esc(n.teks)}</div>${mine?`<button class="ghost" data-delnote="${n.id}" data-id="${c.id}" style="padding:2px 8px;font-size:12px">Hapus</button>`:""}</div>`}
+  return `<div class="note"><div class="sub"><span class="badge" style="color:var(--${n.peran==="user"?"warn":"info"})">${n.peran==="user"?"User":"HRD"}</span> <b>${esc(n.oleh||"-")}</b>${n.email?" ("+esc(n.email)+")":""}, ${esc(fmtDT(n.tgl))}</div><div class="ntxt">${esc(n.teks)}</div>${mine?`<button class="ghost" data-delnote="${esc(n.id)}" data-id="${c.id}" style="padding:2px 8px;font-size:12px">Hapus</button>`:""}</div>`}
 function catatanTab(c){
   const ns=ex(c).catatan||[],peran=S.isHR===false?"User":"HRD",hr=ns.filter(n=>n.peran!=="user"),us=ns.filter(n=>n.peran==="user");
   const legacy=c.note?`<div class="note"><div class="sub"><b>Catatan lama</b> (tanpa nama penulis)</div><div class="ntxt">${esc(c.note)}</div></div>`:"";
@@ -762,7 +762,7 @@ $("vCand").addEventListener("dragleave",e=>{if(!$("vCand").contains(e.relatedTar
 $("vCand").addEventListener("drop",e=>{if(hasFiles(e)){e.preventDefault();$("vCand").classList.remove("fdrop");addFiles(e.dataTransfer.files)}});
 
 function csvData(sep){
-  const cell=v=>sep===","?'"'+String(v).replace(/"/g,'""')+'"':String(v).replace(/[\t\r\n]+/g," ");
+  const cell=v=>{let t=String(v??"");if(/^\s*[=+\-@]/.test(t))t="'"+t;return sep===","?'"'+t.replace(/"/g,'""')+'"':t.replace(/[\t\r\n]+/g," ")};
   const head=["No","Nama","Melamar bagian","Email","Telepon","Pengalaman (thn)","Kriteria terpenuhi","Kriteria belum terpenuhi","Status","Catatan","Referensi","Nilai Interview HRD","Rekomendasi HRD","Nilai Interview User","Rekomendasi User","Jadwal HRD","Jadwal User","Tanggal melamar","Sumber","Ekspektasi gaji","Bisa mulai","Talent pool","Keterangan keputusan","Diputuskan oleh","Catatan HRD","Catatan User"];
   const rows=[...S.cands].reverse().map((c,i)=>[i+1,c.name,c.posisi||"",c.email,c.phone,c.d.y,c.d.hit.join("; "),c.d.miss.join("; "),c.status,c.note,(c.refs||[]).map(r=>[r.nama,r.jabatan,r.perusahaan,r.telp,r.status].filter(Boolean).join(", ")).join(" | "),...STG.flatMap(t=>{const n=nl(c,t),a=avgN(n);return[a?a.toFixed(1):"",n.rek||""]}),...STG.map(t=>{const j=jd(c,t);return j.tgl?fmtTgl(j.tgl,j.jam)+(j.tempat?" - "+j.tempat:""):""}),ex(c).tglMelamar||"",ex(c).sumber||"",ex(c).gaji||"",ex(c).mulai||"",ex(c).talent?(ex(c).label||"ya"):"",ex(c).alasan||"",ex(c).alasanOleh||"",[c.note,...(ex(c).catatan||[]).filter(n=>n.peran!=="user").map(n=>n.oleh+": "+n.teks)].filter(Boolean).join(" | "),(ex(c).catatan||[]).filter(n=>n.peran==="user").map(n=>n.oleh+": "+n.teks).join(" | ")]);
   return [head,...rows].map(r=>r.map(cell).join(sep)).join("\n")}
@@ -773,7 +773,7 @@ $("close").onclick=()=>$("dlg").close();
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const sb=SUPABASE_URL.startsWith("http")?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const toRow=c=>({id:c.id,name:c.name,email:c.email,phone:c.phone,file:c.file,cv_text:c.text,status:c.status,note:c.note,posisi:c.posisi||"",referensi:c.refs||[],pdf_path:c.pdf||null,penilaian:c.nilai||{},jadwal:c.jadwal||{},extra:c.extra||{},detail:c.d});
-const fromRow=r=>({id:r.id,name:r.name,email:r.email||"",phone:r.phone||"",file:r.file||"",text:r.cv_text||"",status:r.status,note:r.note||"",posisi:r.posisi||"",refs:r.referensi||[],pdf:r.pdf_path||"",nilai:r.penilaian||{},jadwal:r.jadwal||{},extra:r.extra||{},d:r.detail||{hit:[],miss:[],y:0,e:0}});
+const fromRow=r=>({id:r.id,name:r.name,email:r.email||"",phone:r.phone||"",file:r.file||"",text:r.cv_text||"",status:r.status,note:r.note||"",posisi:r.posisi||"",refs:r.referensi||[],pdf:r.pdf_path||"",nilai:r.penilaian||{},jadwal:r.jadwal||{},extra:r.extra||{},d:(d=>({...d,hit:[].concat(d.hit||[]),miss:[].concat(d.miss||[]),y:+d.y||0,e:+d.e||0}))(r.detail||{})});
 const dbErr=e=>{if(e)$("msg").textContent="Gagal menyimpan ke database: "+e.message};
 async function dbSaveCand(c){c._t=0;const{error}=await(S.isHR===false?sb.from("candidates").update(toRow(c)).eq("id",c.id):sb.from("candidates").upsert(toRow(c)));dbErr(error)}
 async function dbSaveCands(l){if(!l.length)return;const{error}=await sb.from("candidates").upsert(l.map(toRow));dbErr(error)}
