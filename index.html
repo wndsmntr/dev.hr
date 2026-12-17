@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Screening CV</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f5bea">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Screening CV">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f5f9;--surface:#fff;--ink:#1a2233;--muted:#65728a;--line:#e2e7ef;--accent:#2f5bea;--accent-ink:#fff;--ok:#16794a;--warn:#a65f00;--bad:#c0332b;--info:#3555c8;--shadow:0 1px 2px rgba(20,30,60,.06),0 6px 16px rgba(20,30,60,.06);
@@ -155,6 +161,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
       <div class="navg"><button class="nav" id="bDash">Dashboard</button><button class="nav" id="bTpl">Template pesan</button><button class="nav" id="bBackup">Cadangan data</button><button class="nav" id="bAdmin" hidden>Admin</button></div>
     </div>
     <div class="spacer"></div>
+    <button class="nav" id="bInstall" hidden>Pasang di komputer</button>
     <button class="nav" id="logout">Keluar</button>
   </aside>
   <div id="scrim"></div>
@@ -445,6 +452,11 @@ function onRt(p){
   score(n);S.cands[i]=n;render();if(openId===n.id&&!modalBusy())renderModal()}
 async function onRtPos(){const j=await sb.from("positions").select("*").order("created_at");if(j.error||!j.data.length)return;const cur=S.job&&S.job.id;S.jobs=j.data.map(r=>({id:r.id,title:r.title,kw:r.kw||"",yrs:r.yrs,edu:r.edu}));S.job=S.jobs.find(x=>x.id===cur)||S.jobs[0];S.cands.forEach(score);fillPos();render()}
 function startRealtime(){if(rtCh)sb.removeChannel(rtCh);rtCh=sb.channel("sync").on("postgres_changes",{event:"*",schema:"public",table:"candidates"},onRt).on("postgres_changes",{event:"*",schema:"public",table:"positions"},onRtPos).subscribe()}
+let installEv=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e;$("bInstall").hidden=false});
+window.addEventListener("appinstalled",()=>{installEv=null;$("bInstall").hidden=true;$("msg").textContent="Aplikasi berhasil dipasang."});
+$("bInstall").onclick=async()=>{if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;$("bInstall").hidden=true};
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("bDash").onclick=showDash;$("bTpl").onclick=showTpl;$("bBackup").onclick=backup;$("bAdmin").onclick=showAdmin;
 function waNum(p){const d=(p||"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("62"))return d;if(d.startsWith("0"))return"62"+d.slice(1);if(d.startsWith("8"))return"62"+d;return d}
 function waLink(c){const n=waNum(c.phone);if(!n)return"";const t=encodeURIComponent("Halo "+c.name+", kami dari HRD terkait lamaran Anda untuk posisi "+(c.posisi||S.job.title)+". ");return `<a class="wa" href="https://wa.me/${n}?text=${t}" target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>`}
