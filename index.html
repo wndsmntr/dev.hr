@@ -60,7 +60,7 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 .stage{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--surface)}
 .stage summary{cursor:pointer;padding:4px 0}
 .raterow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
-.raterow span{text-transform:capitalize}
+.raterow span{text-transform:capitalize}.qrow{align-items:center;padding:6px 0}.qrow .qwrap{flex:1;min-width:0}.qrow .qtxt{text-transform:none;display:block;overflow-wrap:anywhere}.qrow input[type=text]{width:100%}.qrow select{flex:0 0 auto}.qrow .qdel{flex:0 0 auto;padding:4px 9px}
 .raterow select{width:auto}
 .cvimgs{display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)}.cvimgs img{display:block;width:100%;height:auto;border-radius:6px;background:#fff}
 .cvtext{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6;max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
@@ -222,6 +222,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
         <button class="navhead" id="hInt" data-grp="g5" aria-expanded="true">Interview <span>▾</span></button>
         <div class="navsub" id="g5">
           <button class="nav" id="nvInt" data-view="int">Papan interview</button>
+        <button class="nav" id="bQ">Pertanyaan interview</button>
         </div>
       </div>
       <div id="tools" hidden>
@@ -387,7 +388,7 @@ function showSum(id){
   if(!Object.keys(sec).length)h+=`<p class="sub">Bagian pengalaman, pendidikan, dan keahlian tidak terdeteksi otomatis di CV ini.</p>`;
   if(ex(c).alasan)h+=`<div class="sumsec">Keterangan ${c.status==="Ditolak"?"ditolak":"diloloskan"}</div><p>${esc(ex(c).alasan)}</p><p class="sub">Oleh ${esc(ex(c).alasanOleh||"-")}</p>`;
   if((ex(c).catatan||[]).length)h+=`<div class="sumsec">Catatan</div><ul>${ex(c).catatan.map(n=>`<li>${n.peran==="user"?"User":"HRD"} ${esc(n.oleh||"-")}: ${esc(n.teks)}</li>`).join("")}</ul>`;
-  if(STG.some(t=>{const n=nl(c,t);return avgN(n)||n.rek||n.cat}))h+=`<div class="sumsec">Hasil interview</div><ul>${STG.map(t=>{const n=nl(c,t),a=avgN(n);return a||n.rek||n.cat?`<li>Interview ${t}${n.by?" ("+esc(n.by)+")":""}: ${a?"rata-rata "+a.toFixed(1)+"/5":"belum ada nilai"}${n.rek?", "+esc(n.rek):""}${n.cat?". "+esc(n.cat):""}</li>`:""}).join("")}</ul>`;
+  if(STG.some(t=>{const n=nl(c,t);return avgN(n)||n.rek||n.cat}))h+=`<div class="sumsec">Hasil interview</div><ul>${STG.map(t=>{const n=nl(c,t),a=avgN(n);return a||n.rek||n.cat?`<li>Interview ${t}${n.by?" ("+esc(n.by)+")":""}: ${a?"rata-rata "+a.toFixed(1)+"/"+maxN(n):"belum ada nilai"}${n.rek?", "+esc(n.rek):""}${n.cat?". "+esc(n.cat):""}</li>`:""}).join("")}</ul>`;
   if((c.refs||[]).length)h+=`<div class="sumsec">Referensi kerja sebelumnya</div><ul>${c.refs.map(r=>`<li>${esc(r.nama||"(tanpa nama)")}${r.perusahaan?", "+esc(r.perusahaan):""} (${esc(r.jabatan||"")}): ${esc(r.status)}${r.catatan?". "+esc(r.catatan):""}</li>`).join("")}</ul>`;
   h+=`<p style="text-align:right;margin-bottom:0"><button id="sumclose">Tutup</button></p>`;
   $("sumbody").innerHTML=h;$("sumclose").onclick=()=>$("sum").close();$("sum").showModal()}
@@ -417,32 +418,42 @@ async function showRev(id){
   $("revclose").onclick=()=>$("rev").close();$("rev").showModal();
   if(c.pdf){const{data,error}=await sb.storage.from("cv").createSignedUrl(c.pdf,600);
     $("revpdf").innerHTML=error?'<span class="sub">Gagal menyiapkan PDF: '+esc(error.message)+'</span>':`<a class="wa" href="${data.signedUrl}" target="_blank" rel="noopener noreferrer">Buka PDF asli</a>`}}
-const RATE=["","1","2","3","4","5"],REK=["","Direkomendasikan","Dipertimbangkan","Tidak direkomendasikan"],STG=["HRD","User"];
+const RATE=["","1","2","3","4","5","6","7","8","9","10"],REK=["","Direkomendasikan","Dipertimbangkan","Tidak direkomendasikan"],STG=["HRD","User"];
 let openSt=new Set();
 document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.sk){d.open?openSt.add(d.dataset.sk):openSt.delete(d.dataset.sk)}},true);
 function jd(c,t){c.jadwal=c.jadwal||{};return c.jadwal[t]=c.jadwal[t]||{tgl:"",jam:"",tempat:"",by:""}}
 function nl(c,t){c.nilai=c.nilai||{};const o=c.nilai[t]=c.nilai[t]||{by:"",r:{},cat:"",rek:""};o.r=o.r||{};return o}
-function avgN(o){const v=Object.values(o.r||{}).map(Number).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+const QDEF={HRD:["Motivasi dan alasan melamar","Pengalaman kerja yang relevan","Komunikasi dan sikap","Kesiapan (gaji dan tanggal mulai)"],User:["Pengetahuan teknis sesuai posisi","Simulasi atau studi kasus pekerjaan","Kemampuan bekerja dalam tim","Kecocokan dengan kebutuhan tim"]};
+const qTpl=t=>{const p=(S.settings||{}).pertanyaan,a=p&&Array.isArray(p[t])?p[t]:QDEF[t];return a.map(x=>String(x).trim()).filter(Boolean)};
+const qDefault=t=>qTpl(t).map((x,i)=>({id:"t"+i,t:x,v:0}));
+const qList=(c,t)=>{const n=nl(c,t);return Array.isArray(n.q)?n.q:qDefault(t)};
+const qMat=(c,t)=>{const n=nl(c,t);if(!Array.isArray(n.q))n.q=qDefault(t);return n.q};
+const qScores=o=>Array.isArray(o.q)?o.q.map(x=>+x.v).filter(x=>x>0):[];
+function avgN(o){const q=qScores(o);if(q.length)return q.reduce((a,b)=>a+b,0)/q.length;const v=Object.values(o.r||{}).map(Number).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+const maxN=o=>qScores(o).length?10:5;
 function fmtTgl(tgl,jam,long){if(!tgl)return"";const d=new Date(tgl+"T00:00:00");const s=isNaN(d)?tgl:d.toLocaleDateString("id-ID",long?{weekday:"long",day:"numeric",month:"long",year:"numeric"}:{day:"numeric",month:"short",year:"numeric"});return s+(jam?(long?" pukul ":", ")+jam:"")}
 function nilaiCell(c){return STG.map(t=>{const a=avgN(nl(c,t));return `<div class="sub">${t}: <b>${a?a.toFixed(1):"-"}</b></div>`}).join("")}
 function jadwalBadge(c){return STG.map(t=>{const j=jd(c,t);return j.tgl?`<div class="sub">Interview ${t}: ${esc(fmtTgl(j.tgl,j.jam))}</div>`:""}).join("")}
 function dupOf(c){const e=(c.email||"").toLowerCase(),p=waNum(c.phone);return S.cands.find(x=>x.id!==c.id&&((e&&(x.email||"").toLowerCase()===e)||(p&&waNum(x.phone)===p)))}
 function dupBadge(c){const d=dupOf(c);return d?`<div class="sub" style="color:var(--warn)">Mungkin ganda dengan ${esc(d.name)}</div>`:""}
-function stageSum(c,t){const j=jd(c,t),a=avgN(nl(c,t));return [j.tgl?fmtTgl(j.tgl,j.jam):"belum dijadwalkan",a?"rata-rata "+a.toFixed(1)+"/5":"belum dinilai"].join(", ")}
+function stageSum(c,t){const j=jd(c,t),a=avgN(nl(c,t));return [j.tgl?fmtTgl(j.tgl,j.jam):"belum dijadwalkan",a?"rata-rata "+a.toFixed(1)+"/"+maxN(nl(c,t)):"belum dinilai"].join(", ")}
 function stagesHtml(c){
-  const kws=parseKw(jobFor(c)),hard=kws.filter(o=>!o.soft),soft=kws.filter(o=>o.soft);
   const inp=(t,sec,f,label,type,val,wide)=>`<div${wide?' class="refwide"':''}><label>${label}</label><input type="${type}" data-id="${c.id}" data-st="${t}" data-sec="${sec}" data-f="${f}" value="${esc(val||"")}"></div>`;
-  const rate=(t,o)=>{const v=nl(c,t).r[o.k]||0;return `<div class="raterow"><span>${esc(o.k)}</span><select data-id="${c.id}" data-st="${t}" data-sec="n" data-k="${esc(o.k)}">${RATE.map(x=>`<option value="${x}" ${+x===v?"selected":""}>${x||"-"}</option>`).join("")}</select></div>`};
-  const grp=(t,title,a)=>a.length?`<div class="sub" style="margin-top:8px">${title}</div>${a.map(o=>rate(t,o)).join("")}`:"";
+  const hr=S.isHR!==false;
+  const qrow=(t,q)=>`<div class="raterow qrow"><div class="qwrap">${hr?`<input type="text" maxlength="200" data-id="${c.id}" data-st="${t}" data-sec="n" data-qt="${esc(q.id)}" value="${esc(q.t)}" placeholder="Tulis pertanyaan" aria-label="Pertanyaan">`:`<span class="qtxt">${esc(q.t)}</span>`}</div><select data-id="${c.id}" data-st="${t}" data-sec="n" data-q="${esc(q.id)}" aria-label="Nilai">${RATE.map(x=>`<option value="${x}" ${+x===(+q.v||0)?"selected":""}>${x||"-"}</option>`).join("")}</select>${hr?`<button type="button" class="ghost qdel" data-qdel="${esc(q.id)}" data-id="${c.id}" data-st="${t}" aria-label="Hapus pertanyaan">✕</button>`:""}</div>`;
+  const legacy=(t)=>{const r=Object.entries(nl(c,t).r||{}).filter(([k,v])=>+v>0);return r.length?`<details style="margin-top:8px"><summary class="sub">Penilaian lama (skala 1 sampai 5, hanya dibaca)</summary>${r.map(([k,v])=>`<div class="raterow"><span>${esc(k)}</span><b>${+v}</b></div>`).join("")}</details>`:""};
+  const qs=t=>{const l=qList(c,t);return (l.length?l.map(q=>qrow(t,q)).join(""):'<p class="sub">Belum ada pertanyaan.'+(hr?" Tap + Tambah pertanyaan.":"")+'</p>')+(hr?`<p style="margin:8px 0 0"><button type="button" data-qadd="${c.id}" data-st="${t}">+ Tambah pertanyaan</button>${Array.isArray(nl(c,t).q)?` <button type="button" class="ghost" data-qreset="${c.id}" data-st="${t}">Kembali ke pertanyaan standar</button>`:""}</p>`:"")+legacy(t)};
   return `<div class="sumsec" style="margin-top:16px">Interview</div>`+STG.map(t=>{const j=jd(c,t),n=nl(c,t),k=c.id+"|"+t;
     return `<details class="stage" data-sk="${k}" ${openSt.has(k)?"open":""}><summary><b>Interview ${t}</b> <span class="sub" id="sm-${c.id}-${t}">${esc(stageSum(c,t))}</span></summary>
     <div class="refcard">${inp(t,"j","tgl","Tanggal","date",j.tgl)}${inp(t,"j","jam","Jam","time",j.jam)}${inp(t,"j","tempat","Tempat atau tautan meeting","text",j.tempat,1)}${inp(t,"j","by","Pewawancara","text",j.by,1)}<p class="refwide" style="margin:6px 0 0"><button data-inv="${c.id}" data-st="${t}">Kirim undangan via WhatsApp</button></p></div>
-    <div class="sub" style="margin-top:10px"><b>Penilaian</b> (1 = kurang sekali, 5 = sangat baik)</div>
-    ${grp(t,"Hard skill",hard)}${grp(t,"Soft skill",soft)}
+    <div class="sub" style="margin-top:10px"><b>Penilaian</b> (skala 1 sampai 10: 1 = kurang sekali, 10 = sangat baik)</div>
+    ${qs(t)}
     <div class="refcard" style="margin-top:10px">${inp(t,"n","by","Penilai","text",n.by,1)}<div class="refwide"><label>Catatan interview</label><textarea data-id="${c.id}" data-st="${t}" data-sec="n" data-f="cat" style="min-height:60px;font-family:inherit">${esc(n.cat||"")}</textarea></div><div class="refwide"><label>Rekomendasi</label><select data-id="${c.id}" data-st="${t}" data-sec="n" data-f="rek">${REK.map(x=>`<option value="${x}" ${x===n.rek?"selected":""}>${x||"(belum diisi)"}</option>`).join("")}</select></div></div></details>`}).join("")}
 function onStageInput(el){
   const c=S.cands.find(x=>x.id===el.dataset.id);if(!c)return;const t=el.dataset.st,sec=el.dataset.sec;
   if(sec==="j")jd(c,t)[el.dataset.f]=el.value;
+  else if(el.dataset.q!==undefined){const q=qMat(c,t).find(x=>x.id===el.dataset.q);if(q)q.v=Math.min(10,Math.max(0,Math.round(+el.value||0)))}
+  else if(el.dataset.qt!==undefined){const q=qMat(c,t).find(x=>x.id===el.dataset.qt);if(q)q.t=el.value.slice(0,200)}
   else if(el.dataset.k!==undefined)nl(c,t).r[el.dataset.k]=+el.value||0;
   else nl(c,t)[el.dataset.f]=el.value;
   clearTimeout(c._t);c._t=setTimeout(()=>dbSaveCand(c),600);
@@ -486,6 +497,12 @@ function renderDash(){
 async function saveSetting(k,v){S.settings=S.settings||{};S.settings[k]=v;const{error}=await sb.from("app_settings").upsert({key:k,value:v});dbErr(error)}
 async function loadSettings(){S.settings={};const r=await sb.from("app_settings").select("*");if(!r.error)r.data.forEach(x=>{S.settings[x.key]=x.value});render()}
 function tplRow(t){return `<div class="refcard"><div class="refwide"><label>Nama template</label><input type="text" class="tn" value="${esc(t.nama)}"></div><div class="refwide"><label>Isi pesan</label><textarea class="ti" style="min-height:110px;font-family:inherit">${esc(t.isi)}</textarea></div><p class="refwide" style="margin:6px 0 0"><button class="tdel">Hapus template</button></p></div>`}
+function showQ(){
+  showGen(`<h2>Pertanyaan interview standar</h2><p class="hint">Pertanyaan awal di setiap kandidat. Satu baris satu pertanyaan, penilaiannya skala 1 sampai 10. Kandidat yang pertanyaannya sudah diubah atau dinilai tidak ikut berubah.</p>${STG.map(t=>`<label for="qt-${t}">Interview ${t}</label><textarea id="qt-${t}" style="min-height:140px;font-family:inherit">${esc(qTpl(t).join("\n"))}</textarea>`).join("")}<p id="qerr" class="hint" role="status"></p><p><button class="primary" id="qsave">Simpan</button></p>`);
+  $("qsave").onclick=async()=>{const o={};STG.forEach(t=>{o[t]=$("qt-"+t).value.split("\n").map(x=>x.trim().slice(0,200)).filter(Boolean).slice(0,30)});
+    const b=$("qsave");b.disabled=true;const{error}=await sb.from("app_settings").upsert({key:"pertanyaan",value:o});b.disabled=false;
+    if(error){$("qerr").textContent="Gagal menyimpan: "+error.message;$("qerr").style.color="var(--bad)";return}
+    S.settings=S.settings||{};S.settings.pertanyaan=o;$("gen").close();renderModal&&openId&&$("cand").open&&renderModal()}}
 function showTpl(){
   showGen(`<h2>Template pesan WhatsApp</h2><p class="hint">Kata dalam kurung kurawal diganti otomatis: {nama}, {posisi}, {tahap}, {tanggal}, {tempat}, {mulai}.</p><div id="tlist">${tpls().map(tplRow).join("")}</div><p><button id="tadd">Tambah template</button> <button class="primary" id="tsave">Simpan</button></p>`);
   $("tlist").onclick=e=>{if(e.target.classList.contains("tdel"))e.target.closest(".refcard").remove()};
@@ -494,7 +511,7 @@ function showTpl(){
 function expiredList(){const m=+((S.settings||{}).retensi_bulan||12),cut=new Date();cut.setMonth(cut.getMonth()-m);return S.cands.filter(c=>["Baru","Ditolak"].includes(c.status)&&!ex(c).talent&&ex(c).tglMelamar&&new Date(ex(c).tglMelamar)<cut)}
 function noticeExpired(){if(S.admin){const n=expiredList().length;if(n)$("msg").textContent=n+" kandidat melewati masa simpan data. Buka menu Admin untuk menghapusnya."}}
 let adminNote="";
-function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses","nvDash","bRiwayat","hSrc","g4","hScr","g3"].forEach(id=>{$(id).hidden=!hr});$("tools").hidden=!hr;document.body.classList.toggle("roleuser",!hr)}
+function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses","nvDash","bRiwayat","hSrc","g4","hScr","g3","bQ"].forEach(id=>{$(id).hidden=!hr});$("tools").hidden=!hr;document.body.classList.toggle("roleuser",!hr)}
 async function invokeAdmin(body){
   const{data,error}=await sb.functions.invoke("buat-akun",{body});
   if(error){let m=error.message;try{if(error.context){if(error.context.status===404)m="Fungsi buat-akun belum dipasang di Supabase.";else{const j=await error.context.json();if(j.error)m=j.error}}}catch(_){}return m}
@@ -543,7 +560,7 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e
 window.addEventListener("appinstalled",()=>{installEv=null;$("bInstall").hidden=true;$("msg").textContent="Aplikasi berhasil dipasang."});
 $("bInstall").onclick=async()=>{if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;$("bInstall").hidden=true};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-$("bTpl").onclick=showTpl;$("bAkses").onclick=showAkses;$("bBackup").onclick=backup;$("bRiwayat").onclick=showRiwayat;$("bAdmin").onclick=showAdmin;
+$("bTpl").onclick=showTpl;$("bQ").onclick=showQ;$("bAkses").onclick=showAkses;$("bBackup").onclick=backup;$("bRiwayat").onclick=showRiwayat;$("bAdmin").onclick=showAdmin;
 function waNum(p){const d=(p||"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("62"))return d;if(d.startsWith("0"))return"62"+d.slice(1);if(d.startsWith("8"))return"62"+d;return d}
 function waLink(c){const n=waNum(c.phone);if(!n)return"";const t=encodeURIComponent("Halo "+c.name+", kami dari HRD terkait lamaran Anda untuk posisi "+(c.posisi||S.job.title)+". ");return `<a class="wa" href="https://wa.me/${n}?text=${t}" target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>`}
 let qText="",talentOnly=false,view="cand",lastBoard="cand";
@@ -737,12 +754,16 @@ function renderModal(){
   if(S.tab==="cv"){cvLink(c);cvView(c)}if(S.tab==="riwayat")loadHist(c.id)}
 document.addEventListener("click",e=>{
   if(e.target===$("cand")){$("cand").close();return}
-  const t=e.target.closest("[data-card],[data-src],[data-view],[data-grp],[data-addnote],[data-delnote],[data-act],[data-setst],[data-tabm],[data-del],[data-sum],[data-inv],[data-tpl],[data-addref],[data-delref]");
+  const t=e.target.closest("[data-card],[data-src],[data-qadd],[data-qdel],[data-qreset],[data-view],[data-grp],[data-addnote],[data-delnote],[data-act],[data-setst],[data-tabm],[data-del],[data-sum],[data-inv],[data-tpl],[data-addref],[data-delref]");
   if(!t||e.target.closest("a,select"))return;
   const d=t.dataset;
   if(d.card)openCand(d.card);
   else if(d.view)setView(d.view);
   else if(d.src)openSrc(d.src);
+  else if(d.qadd||d.qdel||d.qreset){const c=S.cands.find(x=>x.id===(d.qadd||d.qreset||d.id)),st=d.st;if(!c||S.isHR===false||!STG.includes(st))return;
+    if(d.qadd){const id="q"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);qMat(c,st).push({id,t:"",v:0});dbSaveCand(c);renderModal();const i=document.querySelector('[data-qt="'+id+'"]');if(i)i.focus()}
+    else if(d.qdel){const l=qMat(c,st),q=l.find(x=>x.id===d.qdel);if(!q||(q.v>0&&!confirm("Hapus pertanyaan ini beserta nilainya?")))return;nl(c,st).q=l.filter(x=>x!==q);dbSaveCand(c);renderModal()}
+    else{if(!confirm("Kembalikan ke pertanyaan standar? Pertanyaan khusus dan nilai yang sudah diisi di tahap ini akan dihapus."))return;delete nl(c,st).q;dbSaveCand(c);renderModal()}}
   else if(d.act==="srcnew")openSrc(null);
   else if(d.grp){const g=$(d.grp);g.hidden=!g.hidden;t.setAttribute("aria-expanded",String(!g.hidden));t.querySelector("span").textContent=g.hidden?"▸":"▾"}
   else if(d.act==="mclose")$("cand").close();
