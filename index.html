@@ -62,7 +62,6 @@ td{padding:9px 10px;border-bottom:1px solid var(--line)}
 .raterow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 0;border-bottom:1px solid var(--line)}
 .raterow span{text-transform:capitalize}
 .raterow select{width:auto}
-.cvimgs{display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg)}.cvimgs img{display:block;width:100%;height:auto;border-radius:6px;background:#fff}
 .cvtext{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6;max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
 mark{color:inherit;border-radius:3px;padding:0 2px}
 mark.hk{background:color-mix(in srgb,var(--ok) 30%,transparent)}
@@ -270,10 +269,10 @@ dialog#cand[open]{display:flex;flex-direction:column}
 
 <dialog id="dlg">
   <h2>Export data kandidat</h2>
-  <p class="sub">Salin lalu tempel ke Excel atau Google Sheets (kolom otomatis terpisah), atau unduh sebagai CSV.</p>
+  <p class="sub">Format mengikuti FORMAT_EXPOR_DATA.xlsx. Unduh sebagai Excel, atau salin lalu tempel ke Excel atau Google Sheets mulai dari sel B2.</p>
   <textarea id="exp" readonly></textarea>
   <p style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:0">
-    <button id="dl">Unduh CSV</button><button class="primary" id="cp">Salin</button><button id="close">Tutup</button>
+    <button id="dl">Unduh CSV</button><button id="cp">Salin</button><button class="primary" id="dx">Unduh Excel (.xlsx)</button><button id="close">Tutup</button>
   </p>
 </dialog>
 
@@ -674,31 +673,7 @@ function setView(v){
   navActive();render();closeMenu();window.scrollTo(0,0)}
 function modalBusy(){const a=document.activeElement;return !!(a&&$("cand").contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 function openCand(id){openId=id;S.tab="profil";renderModal();if(!$("cand").open)$("cand").showModal()}
-function cvTab(c){return `<p id="cvlink" style="margin:6px 0">${c.pdf?'<span class="sub">Menyiapkan tautan file asli…</span>':''}</p><div id="cvview"><p class="sub">Memuat CV…</p></div>`}
-const cvCache=new Map();
-async function cvPages(path){
-  if(cvCache.has(path))return cvCache.get(path);
-  const{data,error}=await sb.storage.from("cv").download(path);if(error)throw error;
-  let out;
-  if(/\.pdf$/i.test(path)){
-    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await data.arrayBuffer())}).promise,n=Math.min(pdf.numPages,10),srcs=[];
-    for(let i=1;i<=n;i++){const pg=await pdf.getPage(i),sc=1000/pg.getViewport({scale:1}).width,vp=pg.getViewport({scale:sc}),cv=document.createElement("canvas");
-      cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;srcs.push(cv.toDataURL("image/jpeg",.85))}
-    out={srcs,total:pdf.numPages}}
-  else out={srcs:[URL.createObjectURL(data)],total:1};
-  cvCache.set(path,out);return out}
-async function cvView(c){
-  const el=$("cvview");if(!el)return;
-  const live=()=>$("cvview")===el&&openId===c.id&&S.tab==="cv";
-  const fallback=m=>{if(!live())return;el.innerHTML=`<p class="sub">${m}</p><p class="sub">Warna <mark class="hk">hijau</mark> = hard skill, <mark class="sk">biru</mark> = soft skill yang ditemukan di CV.</p><div class="cvtext">${hlText(c)}</div>`};
-  if(!c.pdf)return fallback("File asli tidak tersimpan untuk kandidat ini, hanya teks hasil baca otomatis.");
-  try{
-    const r=await cvPages(c.pdf);if(!live())return;
-    const box=document.createElement("div");box.className="cvimgs";
-    r.srcs.forEach((u,i)=>{const im=document.createElement("img");im.src=u;im.alt="CV halaman "+(i+1)+" dari "+r.total;box.appendChild(im)});
-    el.replaceChildren(box);
-    if(r.total>r.srcs.length){const n=document.createElement("p");n.className="sub";n.textContent="Hanya "+r.srcs.length+" halaman pertama yang ditampilkan. Buka file asli untuk melihat semuanya.";el.appendChild(n)}
-  }catch(e){fallback("Gagal menampilkan file asli: "+esc(e&&e.message||String(e)))}}
+function cvTab(c){return `<p class="sub">Warna <mark class="hk">hijau</mark> = hard skill, <mark class="sk">biru</mark> = soft skill yang ditemukan di CV. Teks diambil otomatis; tata letak asli ada di file aslinya.</p><p id="cvlink" style="margin:6px 0">${c.pdf?'<span class="sub">Menyiapkan tautan file asli…</span>':'<span class="sub">File asli tidak tersimpan untuk kandidat ini, hanya teks.</span>'}</p><div class="cvtext">${hlText(c)}</div>`}
 async function cvLink(c){if(!c.pdf)return;const{data,error}=await sb.storage.from("cv").createSignedUrl(c.pdf,600);const el=$("cvlink");if(!el||openId!==c.id)return;el.innerHTML=error?'<span class="sub">Gagal menyiapkan file: '+esc(error.message)+'</span>':`<a class="wa" href="${data.signedUrl}" target="_blank" rel="noopener noreferrer">Buka file asli</a>`}
 function profilTab(c){
   const chips=(a,k,e)=>a.map(x=>`<span class="chip ${k}">${esc(x)}</span>`).join("")||`<span class="sub">${e}</span>`;
@@ -719,7 +694,7 @@ function renderModal(){
   $("mtabs").innerHTML=TABS.filter(t=>S.isHR!==false||!["akses","ref","pesan","riwayat"].includes(t[0])).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
   $("mbody").innerHTML=tabHtml(c);$("mbody").scrollTop=sc;
   if(S.isHR===false)$("mbody").querySelectorAll('[data-sec="j"],[data-xf],#nm,#ps,[data-accu]').forEach(el=>{el.disabled=true});
-  if(S.tab==="cv"){cvLink(c);cvView(c)}if(S.tab==="riwayat")loadHist(c.id)}
+  if(S.tab==="cv")cvLink(c);if(S.tab==="riwayat")loadHist(c.id)}
 document.addEventListener("click",e=>{
   if(e.target===$("cand")){$("cand").close();return}
   const t=e.target.closest("[data-card],[data-view],[data-grp],[data-addnote],[data-delnote],[data-act],[data-setst],[data-tabm],[data-del],[data-sum],[data-inv],[data-tpl],[data-addref],[data-delref]");
@@ -808,15 +783,54 @@ $("vCand").addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();$(
 $("vCand").addEventListener("dragleave",e=>{if(!$("vCand").contains(e.relatedTarget))$("vCand").classList.remove("fdrop")});
 $("vCand").addEventListener("drop",e=>{if(hasFiles(e)){e.preventDefault();$("vCand").classList.remove("fdrop");addFiles(e.dataTransfer.files)}});
 
+const XL_HEAD=["NO","TGL MELAMAR","NAMA","EMAIL","NO. HANDPHONE","POSISI","SUMBER LOKER","INTERVIEW HRD","INTERVIEW USER","LOLOS","DITOLAK","CATATAN"];
+const ISO=/^\d{4}-\d{2}-\d{2}$/;
+const dmy=v=>ISO.test(v)?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):(v||"");
+function exportRows(){
+  const rank={"Baru":0,"Interview HRD":1,"Interview User":2,"Lolos":3,"Ditolak":-1};
+  const list=[...S.cands].sort((a,b)=>(ex(a).tglMelamar||"9999").localeCompare(ex(b).tglMelamar||"9999"));
+  return list.map((c,i)=>{
+    const x=ex(c);
+    const tahap=(t,need)=>{const j=jd(c,t);return j.tgl||(rank[c.status]>=need?"V":"")};
+    const cat=[];
+    if(x.alasan&&(c.status==="Lolos"||c.status==="Ditolak"))cat.push((c.status==="Lolos"?"Lolos: ":"Ditolak: ")+x.alasan+(x.alasanOleh?" ("+x.alasanOleh+")":""));
+    if(c.note)cat.push(c.note);
+    (x.catatan||[]).forEach(n=>cat.push((n.peran==="user"?"User":"HRD")+(n.oleh?" "+n.oleh:"")+": "+n.teks));
+    return [i+1,x.tglMelamar||"",c.name||"",c.email||"",c.phone||"",c.posisi||"",x.sumber||"",tahap("HRD",1),tahap("User",2),c.status==="Lolos"?(x.keputusan||"V"):"",c.status==="Ditolak"?(x.keputusan||"V"):"",cat]})}
 function csvData(sep){
   const cell=v=>{let t=String(v??"");if(/^\s*[=+\-@]/.test(t)&&!/^\+?[\d\s-]{6,}$/.test(t))t="'"+t;return sep===","?'"'+t.replace(/"/g,'""')+'"':t.replace(/[\t\r\n]+/g," ")};
-  const head=["No","Nama","Melamar bagian","Email","Telepon","Pengalaman (thn)","Kriteria terpenuhi","Kriteria belum terpenuhi","Status","Catatan","Referensi","Nilai Interview HRD","Rekomendasi HRD","Nilai Interview User","Rekomendasi User","Jadwal HRD","Jadwal User","Tanggal melamar","Sumber","Ekspektasi gaji","Bisa mulai","Talent pool","Keterangan keputusan","Diputuskan oleh","Catatan HRD","Catatan User"];
-  const rows=[...S.cands].reverse().map((c,i)=>[i+1,c.name,c.posisi||"",c.email,c.phone,c.d.y,c.d.hit.join("; "),c.d.miss.join("; "),c.status,c.note,(c.refs||[]).map(r=>[r.nama,r.jabatan,r.perusahaan,r.telp,r.status].filter(Boolean).join(", ")).join(" | "),...STG.flatMap(t=>{const n=nl(c,t),a=avgN(n);return[a?a.toFixed(1):"",n.rek||""]}),...STG.map(t=>{const j=jd(c,t);return j.tgl?fmtTgl(j.tgl,j.jam)+(j.tempat?" - "+j.tempat:""):""}),ex(c).tglMelamar||"",ex(c).sumber||"",ex(c).gaji||"",ex(c).mulai||"",ex(c).talent?(ex(c).label||"ya"):"",ex(c).alasan||"",ex(c).alasanOleh||"",[c.note,...(ex(c).catatan||[]).filter(n=>n.peran!=="user").map(n=>n.oleh+": "+n.teks)].filter(Boolean).join(" | "),(ex(c).catatan||[]).filter(n=>n.peran==="user").map(n=>n.oleh+": "+n.teks).join(" | ")]);
-  return [head,...rows].map(r=>r.map(cell).join(sep)).join("\n")}
+  const rows=exportRows().map(r=>r.map((v,k)=>k===11?v.join(" | "):(k===1||k>=7&&k<=10)?dmy(v):v));
+  return [XL_HEAD,...rows].map(r=>r.map(cell).join(sep)).join("\n")}
+function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((res,rej)=>{const e=document.createElement("script");e.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";e.onload=res;e.onerror=()=>rej(new Error("Pustaka Excel gagal dimuat"));document.head.appendChild(e)})}
+async function buildXlsx(){
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet("Lembar1"),rows=exportRows();
+  const widths=[3.9,6,14,28,30,19,18,16,16,16,12,12,52],last=Math.max(rows.length,251)+2;
+  widths.forEach((w,i)=>{ws.getColumn(i+1).width=w});
+  const thin={style:"thin"},box={top:thin,left:thin,bottom:thin,right:thin};
+  const style=c=>{c.border=box;c.alignment={horizontal:"center",vertical:"middle",wrapText:true};c.font={name:"Calibri",size:11}};
+  XL_HEAD.forEach((h,i)=>{const c=ws.getCell(2,i+2);c.value=h;style(c)});
+  ws.getRow(2).height=30;
+  for(let r=3;r<=last;r++)for(let k=0;k<12;k++)style(ws.getCell(r,k+2));
+  rows.forEach((row,i)=>{
+    row.forEach((v,k)=>{
+      const c=ws.getCell(i+3,k+2);
+      if(k===11){c.value=v.join("\n")}
+      else if(ISO.test(v)){c.value=new Date(Date.UTC(+v.slice(0,4),+v.slice(5,7)-1,+v.slice(8,10)));c.numFmt="dd/mm/yyyy"}
+      else if(k===4){c.value=String(v);c.numFmt="@"}
+      else c.value=v});
+    ws.getRow(i+3).height=Math.max(15,15*(row[11].reduce((t,n)=>t+Math.max(1,Math.ceil(n.length/55)),0)||1))});
+  ws.autoFilter={from:{row:2,column:2},to:{row:2,column:13}};
+  return wb.xlsx.writeBuffer()}
+async function exportXlsx(){
+  if(!S.cands.length){$("msg").textContent="Belum ada data untuk diexport.";return}
+  const b=$("dx");b.disabled=true;b.textContent="Menyiapkan…";
+  try{await loadExcelJS();const buf=await buildXlsx();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download="FORMAT_EXPOR_DATA_"+today()+".xlsx";a.click();$("msg").textContent="File Excel diunduh: "+S.cands.length+" kandidat."}
+  catch(e){$("msg").textContent="Gagal membuat file Excel ("+e.message+"). Gunakan Unduh CSV atau Salin."}
+  b.disabled=false;b.textContent="Unduh Excel (.xlsx)"}
 function doExport(){if(!S.cands.length){$("msg").textContent="Belum ada data untuk diexport.";return}$("exp").value=csvData("\t");$("dlg").showModal()}
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText($("exp").value)}catch(e){$("exp").select();document.execCommand("copy")}$("cp").textContent="Tersalin";setTimeout(()=>$("cp").textContent="Salin",1500)};
 $("dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csvData(",")],{type:"text/csv"}));a.download="screening-cv.csv";a.click()};
-$("close").onclick=()=>$("dlg").close();
+$("close").onclick=()=>$("dlg").close();$("dx").onclick=exportXlsx;
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const sb=SUPABASE_URL.startsWith("http")?supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 const toRow=c=>({id:c.id,name:c.name,email:c.email,phone:c.phone,file:c.file,cv_text:c.text,status:c.status,note:c.note,posisi:c.posisi||"",referensi:c.refs||[],pdf_path:c.pdf||null,penilaian:c.nilai||{},jadwal:c.jadwal||{},extra:c.extra||{},detail:c.d});
