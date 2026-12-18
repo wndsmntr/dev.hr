@@ -216,6 +216,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
       <div id="tools" hidden>
         <button class="navhead" data-grp="g2" aria-expanded="true">Pengaturan <span>▾</span></button>
         <div class="navsub" id="g2">
+          <button class="nav" id="bRiwayat">Riwayat aktivitas</button>
           <button class="nav" id="bBackup">Cadangan data</button>
           <button class="nav" id="bAdmin" hidden>Admin</button>
           <button class="nav" id="bInstall" hidden>Pasang di komputer</button>
@@ -478,7 +479,7 @@ function showTpl(){
 function expiredList(){const m=+((S.settings||{}).retensi_bulan||12),cut=new Date();cut.setMonth(cut.getMonth()-m);return S.cands.filter(c=>["Baru","Ditolak"].includes(c.status)&&!ex(c).talent&&ex(c).tglMelamar&&new Date(ex(c).tglMelamar)<cut)}
 function noticeExpired(){if(S.admin){const n=expiredList().length;if(n)$("msg").textContent=n+" kandidat melewati masa simpan data. Buka menu Admin untuk menghapusnya."}}
 let adminNote="";
-function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses","nvDash"].forEach(id=>{$(id).hidden=!hr});$("tools").hidden=!hr;document.body.classList.toggle("roleuser",!hr)}
+function applyRole(){const hr=S.isHR!==false;["upBtn","nvPos","bTpl","bBackup","bAkses","nvDash","bRiwayat"].forEach(id=>{$(id).hidden=!hr});$("tools").hidden=!hr;document.body.classList.toggle("roleuser",!hr)}
 async function invokeAdmin(body){
   const{data,error}=await sb.functions.invoke("buat-akun",{body});
   if(error){let m=error.message;try{if(error.context){if(error.context.status===404)m="Fungsi buat-akun belum dipasang di Supabase.";else{const j=await error.context.json();if(j.error)m=j.error}}}catch(_){}return m}
@@ -527,11 +528,11 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e
 window.addEventListener("appinstalled",()=>{installEv=null;$("bInstall").hidden=true;$("msg").textContent="Aplikasi berhasil dipasang."});
 $("bInstall").onclick=async()=>{if(!installEv)return;installEv.prompt();await installEv.userChoice;installEv=null;$("bInstall").hidden=true};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
-$("bTpl").onclick=showTpl;$("bAkses").onclick=showAkses;$("bBackup").onclick=backup;$("bAdmin").onclick=showAdmin;
+$("bTpl").onclick=showTpl;$("bAkses").onclick=showAkses;$("bBackup").onclick=backup;$("bRiwayat").onclick=showRiwayat;$("bAdmin").onclick=showAdmin;
 function waNum(p){const d=(p||"").replace(/\D/g,"");if(!d)return"";if(d.startsWith("62"))return d;if(d.startsWith("0"))return"62"+d.slice(1);if(d.startsWith("8"))return"62"+d;return d}
 function waLink(c){const n=waNum(c.phone);if(!n)return"";const t=encodeURIComponent("Halo "+c.name+", kami dari HRD terkait lamaran Anda untuk posisi "+(c.posisi||S.job.title)+". ");return `<a class="wa" href="https://wa.me/${n}?text=${t}" target="_blank" rel="noopener noreferrer">Chat WhatsApp</a>`}
 let qText="",talentOnly=false,view="cand";
-const TABS=[["profil","Profil"],["catatan","Catatan"],["cv","CV"],["interview","Interview"],["ref","Referensi"],["pesan","Pesan"],["akses","Akses User"]];
+const TABS=[["profil","Profil"],["catatan","Catatan"],["cv","CV"],["interview","Interview"],["ref","Referensi"],["pesan","Pesan"],["akses","Akses User"],["riwayat","Riwayat"]];
 const avc=n=>"hsl("+([...(n||"?")].reduce((q,ch)=>q+ch.charCodeAt(0),0)%360)+" 52% 42%)";
 const initials=n=>(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const posList=()=>[...new Set([...(S.jobs||[]).map(j=>j.title),...S.cands.map(x=>x.posisi)].filter(Boolean))];
@@ -635,6 +636,27 @@ function showAkses(){
       if(rem.length){const{error}=await sb.from("candidate_access").delete().eq("user_id",uid).in("candidate_id",rem);if(error){say("Gagal: "+error.message);b.disabled=false;return}}
       S.acc=[...S.acc.filter(a=>a.user_id!==uid),...[...sel].map(c=>({candidate_id:c,user_id:uid}))];
       b.disabled=false;say("Tersimpan: "+add.length+" ditambahkan, "+rem.length+" dicabut.");render()}}}
+function fmtChg(x){
+  const l=x.l,b=x.b;
+  if(l&&b)return `<div>${esc(x.f)}: <span class="sub">${esc(l)}</span> → <b>${esc(b)}</b></div>`;
+  if(b)return `<div>${esc(x.f)}: <b>${esc(b)}</b></div>`;
+  if(l)return `<div>${esc(x.f)}: <span class="sub">${esc(l)}</span> (dikosongkan)</div>`;
+  return `<div>${esc(x.f)}</div>`}
+function histItem(e,withName){
+  const rl={admin:["Admin","accent"],hrd:["HRD","info"],user:["User","warn"]}[e.actor_role]||["Sistem","muted"];
+  return `<div class="note"><div class="sub"><span class="badge" style="color:var(--${rl[1]})">${rl[0]}</span> <b>${esc(e.actor_email||"-")}</b>, ${esc(fmtDT(e.created_at))}${withName?" · "+esc(e.candidate_name||e.candidate_id||""):""}</div><div style="margin-top:4px">${(e.perubahan||[]).map(fmtChg).join("")}</div></div>`}
+async function loadHist(cid){
+  const r=await sb.from("audit_log").select("*").eq("candidate_id",cid).order("created_at",{ascending:false}).limit(100);
+  const el=$("hist");if(!el||openId!==cid)return;
+  el.innerHTML=r.error?`<p class="sub">Gagal memuat riwayat: ${esc(r.error.message)}. Pastikan riwayat-perubahan.sql sudah dijalankan.</p>`:(r.data.map(e=>histItem(e,false)).join("")||'<p class="sub">Belum ada riwayat.</p>')}
+async function showRiwayat(){
+  showGen('<h2>Riwayat aktivitas</h2><p class="sub">Memuat…</p>');
+  const r=await sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);
+  if(r.error){showGen(`<h2>Riwayat aktivitas</h2><p class="sub">Gagal memuat: ${esc(r.error.message)}. Pastikan riwayat-perubahan.sql sudah dijalankan.</p>`);return}
+  const rows=r.data;
+  showGen(`<h2>Riwayat aktivitas</h2><p class="hint">200 aktivitas terbaru di semua kandidat. Hanya HRD dan admin yang bisa melihat ini.</p><input type="search" id="hq" placeholder="Cari kandidat, pelaku, atau isi perubahan"><div id="hlist" style="margin-top:10px;max-height:58vh;overflow:auto"></div>`);
+  const draw=q=>{const v=rows.filter(e=>!q||JSON.stringify(e).toLowerCase().includes(q));$("hlist").innerHTML=v.map(e=>histItem(e,true)).join("")||'<p class="sub">Tidak ada yang cocok.</p>'};
+  draw("");$("genbody").oninput=e=>{if(e.target.id==="hq")draw(e.target.value.trim().toLowerCase())}}
 function renderMe(){
   const em=S.email||"",nm=(em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase());
   $("meAv").textContent=initials(nm);$("meAv").style.background=avc(nm);
@@ -663,16 +685,16 @@ function profilTab(c){
   ${decisionCard(c)}
   ${extraHtml(c)}
   <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button data-sum="${c.id}">Lihat rangkuman CV</button><button class="danger" data-del="${c.id}">Hapus kandidat</button></p>`}
-function tabHtml(c){switch(S.tab){case"akses":return aksesTab(c);case"catatan":return catatanTab(c);case"cv":return cvTab(c);case"interview":return stagesHtml(c);case"ref":return refsHtml(c);case"pesan":return msgHtml(c)+'<p class="hint">Undangan interview per tahap ada di tab Interview.</p>';default:return profilTab(c)}}
+function tabHtml(c){switch(S.tab){case"riwayat":return '<div id="hist"><p class="sub">Memuat riwayat…</p></div>';case"akses":return aksesTab(c);case"catatan":return catatanTab(c);case"cv":return cvTab(c);case"interview":return stagesHtml(c);case"ref":return refsHtml(c);case"pesan":return msgHtml(c)+'<p class="hint">Undangan interview per tahap ada di tab Interview.</p>';default:return profilTab(c)}}
 function renderModal(){
   const c=S.cands.find(x=>x.id===openId);if(!c){if($("cand").open)$("cand").close();return}
   const sc=$("mbody").scrollTop;
   $("mhead").innerHTML=`<span class="av big" style="background:${avc(c.name)}">${esc(initials(c.name))}</span><div class="mt"><h2>${esc(c.name)}</h2><div class="sub">${esc(c.posisi||"Bagian belum diisi")}</div></div><button id="mclose" data-act="mclose" aria-label="Tutup">✕</button>`;
   $("msteps").innerHTML=S.isHR===false?"":STATUS.map(st=>`<button class="step ${st===c.status?"on d-"+st.replace(" ",""):""}" data-setst="${st}">${st}</button>`).join("");
-  $("mtabs").innerHTML=TABS.filter(t=>S.isHR!==false||!["akses","ref","pesan"].includes(t[0])).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
+  $("mtabs").innerHTML=TABS.filter(t=>S.isHR!==false||!["akses","ref","pesan","riwayat"].includes(t[0])).map(([k,l])=>`<button class="mtab ${S.tab===k?"on":""}" data-tabm="${k}">${l}</button>`).join("");
   $("mbody").innerHTML=tabHtml(c);$("mbody").scrollTop=sc;
   if(S.isHR===false)$("mbody").querySelectorAll('[data-sec="j"],[data-xf],#nm,#ps,[data-accu]').forEach(el=>{el.disabled=true});
-  if(S.tab==="cv")cvLink(c)}
+  if(S.tab==="cv")cvLink(c);if(S.tab==="riwayat")loadHist(c.id)}
 document.addEventListener("click",e=>{
   if(e.target===$("cand")){$("cand").close();return}
   const t=e.target.closest("[data-card],[data-view],[data-grp],[data-addnote],[data-delnote],[data-act],[data-setst],[data-tabm],[data-del],[data-sum],[data-inv],[data-tpl],[data-addref],[data-delref]");
@@ -762,7 +784,7 @@ $("vCand").addEventListener("dragleave",e=>{if(!$("vCand").contains(e.relatedTar
 $("vCand").addEventListener("drop",e=>{if(hasFiles(e)){e.preventDefault();$("vCand").classList.remove("fdrop");addFiles(e.dataTransfer.files)}});
 
 function csvData(sep){
-  const cell=v=>{let t=String(v??"");if(/^\s*[=+\-@]/.test(t))t="'"+t;return sep===","?'"'+t.replace(/"/g,'""')+'"':t.replace(/[\t\r\n]+/g," ")};
+  const cell=v=>{let t=String(v??"");if(/^\s*[=+\-@]/.test(t)&&!/^\+?[\d\s-]{6,}$/.test(t))t="'"+t;return sep===","?'"'+t.replace(/"/g,'""')+'"':t.replace(/[\t\r\n]+/g," ")};
   const head=["No","Nama","Melamar bagian","Email","Telepon","Pengalaman (thn)","Kriteria terpenuhi","Kriteria belum terpenuhi","Status","Catatan","Referensi","Nilai Interview HRD","Rekomendasi HRD","Nilai Interview User","Rekomendasi User","Jadwal HRD","Jadwal User","Tanggal melamar","Sumber","Ekspektasi gaji","Bisa mulai","Talent pool","Keterangan keputusan","Diputuskan oleh","Catatan HRD","Catatan User"];
   const rows=[...S.cands].reverse().map((c,i)=>[i+1,c.name,c.posisi||"",c.email,c.phone,c.d.y,c.d.hit.join("; "),c.d.miss.join("; "),c.status,c.note,(c.refs||[]).map(r=>[r.nama,r.jabatan,r.perusahaan,r.telp,r.status].filter(Boolean).join(", ")).join(" | "),...STG.flatMap(t=>{const n=nl(c,t),a=avgN(n);return[a?a.toFixed(1):"",n.rek||""]}),...STG.map(t=>{const j=jd(c,t);return j.tgl?fmtTgl(j.tgl,j.jam)+(j.tempat?" - "+j.tempat:""):""}),ex(c).tglMelamar||"",ex(c).sumber||"",ex(c).gaji||"",ex(c).mulai||"",ex(c).talent?(ex(c).label||"ya"):"",ex(c).alasan||"",ex(c).alasanOleh||"",[c.note,...(ex(c).catatan||[]).filter(n=>n.peran!=="user").map(n=>n.oleh+": "+n.teks)].filter(Boolean).join(" | "),(ex(c).catatan||[]).filter(n=>n.peran==="user").map(n=>n.oleh+": "+n.teks).join(" | ")]);
   return [head,...rows].map(r=>r.map(cell).join(sep)).join("\n")}
