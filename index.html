@@ -481,6 +481,28 @@ function sendTpl(id){const c=S.cands.find(x=>x.id===id);if(!c)return;const n=waN
 function extraHtml(c){const x=ex(c);const f=(k,l,type,list)=>`<div><label>${l}</label><input type="${type}" data-id="${c.id}" data-xf="${k}" value="${esc(x[k]||"")}"${list?' list="srcl"':''}></div>`;
   return `<div class="sumsec" style="margin-top:16px">Data tambahan</div><div class="refcard">${f("tglMelamar","Tanggal melamar","date")}${f("sumber","Sumber lowongan","text",1)}${f("gaji","Ekspektasi gaji","text")}${f("mulai","Bisa mulai bekerja","date")}<div class="refwide"><label><input type="checkbox" data-id="${c.id}" data-xf="talent" ${x.talent?"checked":""} style="width:auto"> Simpan di talent pool (untuk dihubungi lagi nanti)</label></div>${x.talent?f("label","Label talent pool","text"):""}<datalist id="srcl">${srcSuggest().map(x=>`<option>${esc(x)}</option>`).join("")}</datalist></div>`}
 function showGen(html){$("genbody").onclick=null;$("genbody").onchange=null;$("genbody").innerHTML=html+`<p style="text-align:right;margin-bottom:0"><button id="genclose">Tutup</button></p>`;$("genclose").onclick=()=>$("gen").close();if(!$("gen").open)$("gen").showModal()}
+const STALE_DAYS=7,DUE_SOON=3;
+const dayDiff=(a,b)=>Math.round((new Date(a+"T00:00:00")-new Date(b+"T00:00:00"))/864e5);
+function todoData(){
+  const td=today(),cs=S.cands.filter(c=>c.status!=="Ditolak"),h={today:[],missed:[],jobs:[],stale:[]};
+  cs.forEach(c=>STG.forEach(t=>{const j=jd(c,t);if(!j.tgl)return;
+    if(j.tgl===td)h.today.push({c,t,j});
+    else if(j.tgl<td&&c.status==="Interview "+t&&!avgN(nl(c,t))&&!nl(c,t).rek)h.missed.push({c,t,j,n:dayDiff(td,j.tgl)})}));
+  h.today.sort((a,b)=>(a.j.jam||"99").localeCompare(b.j.jam||"99"));h.missed.sort((a,b)=>b.n-a.n);
+  (S.src||[]).forEach(l=>{if(l.status!=="Aktif"||!l.tutup)return;const n=dayDiff(l.tutup,td);if(n<=DUE_SOON)h.jobs.push({l,n})});h.jobs.sort((a,b)=>a.n-b.n);
+  S.cands.forEach(c=>{if(["Pelatihan","Ditolak"].includes(c.status))return;const x=ex(c),since=x.tglStatus||x.tglMelamar;if(!since||!/^\d{4}-\d{2}-\d{2}$/.test(since))return;const n=dayDiff(td,since);if(n>=STALE_DAYS)h.stale.push({c,n})});h.stale.sort((a,b)=>b.n-a.n);
+  return h}
+function todoPanel(){
+  const h=todoData(),total=h.today.length+h.missed.length+h.jobs.length+h.stale.length;
+  const row=(attr,name,sub,right,warn)=>`<div class="uprow" ${attr} tabindex="0"><span><b>${esc(name)}</b><div class="sub">${sub}</div></span><span class="sub" style="text-align:right${warn?";color:var(--bad)":""}">${right}</span></div>`;
+  const sec=(title,a,fn)=>a.length?`<div class="sumsec" style="margin-top:12px">${title} <span class="tag">${a.length}</span></div>${a.slice(0,5).map(fn).join("")}${a.length>5?`<p class="sub" style="margin:4px 0 0">dan ${a.length-5} lainnya</p>`:""}`:"";
+  return `<div class="panel" style="margin-top:14px"><h2>Perlu tindakan ${total?`<span class="tag warn">${total}</span>`:""}</h2>`+
+   (total?sec("Interview hari ini",h.today,u=>row(`data-card="${esc(u.c.id)}"`,u.c.name,"Interview "+u.t+(u.c.posisi?" · "+esc(u.c.posisi):""),u.j.jam?esc(u.j.jam):"jam belum diisi"))
+   +sec("Interview sudah lewat, belum dinilai",h.missed,u=>row(`data-card="${esc(u.c.id)}"`,u.c.name,"Interview "+u.t+" "+esc(dmy(u.j.tgl)),u.n+" hari lalu",1))
+   +sec("Lowongan mendekati atau melewati batas",h.jobs,u=>row(`data-src="${esc(u.l.id)}"`,u.l.posisi,"Dibutuhkan "+u.l.butuh+" · batas "+esc(dmy(u.l.tutup)),u.n<0?"lewat "+(-u.n)+" hari":u.n===0?"hari ini":"H-"+u.n,u.n<0))
+   +sec("Lama di satu tahap (7 hari atau lebih)",h.stale,u=>row(`data-card="${esc(u.c.id)}"`,u.c.name,esc(u.c.status)+(u.c.posisi?" · "+esc(u.c.posisi):""),u.n+" hari"))
+   :'<p class="sub">Tidak ada yang perlu ditindak hari ini.</p>')+
+   `<p class="hint">Lama di satu tahap dihitung sejak status terakhir diubah. Untuk kandidat lama yang belum punya catatan itu, dihitung sejak tanggal melamar.</p></div>`}
 function renderDash(){
   const cs=S.cands,n=st=>cs.filter(c=>c.status===st).length,tl=cs.filter(c=>ex(c).talent).length,td=today();
   const dys=a=>{const v=a.map(c=>{const x=ex(c);return x.keputusan&&x.tglMelamar?(new Date(x.keputusan)-new Date(x.tglMelamar))/864e5:null}).filter(v=>v!==null&&!isNaN(v));return v.length?(v.reduce((q,w)=>q+w,0)/v.length).toFixed(1)+" hari":"-"};
@@ -491,6 +513,7 @@ function renderDash(){
   const ps=posList();
   const row=(nm,a)=>`<tr><td>${esc(nm)}</td><td>${a.length}</td>${STATUS.map(st=>`<td>${a.filter(c=>c.status===st).length}</td>`).join("")}<td>${dys(a)}</td></tr>`;
   $("vDash").innerHTML=`<div class="stats">${stat("Total pelamar",cs.length)}${stat("Baru",n("Baru"))}${stat("Dalam interview",n("Interview HRD")+n("Interview User"),"HRD "+n("Interview HRD")+", User "+n("Interview User"))}${stat("Lolos",n("Lolos"))}${stat("Pelatihan",n("Pelatihan"))}${stat("Ditolak",n("Ditolak"))}${stat("Talent pool",tl)}${stat("Rata-rata sampai keputusan",dys(cs))}</div>
+  ${todoPanel()}
   <div class="dgrid2"><div class="panel"><h2>Alur kandidat</h2>${STATUS.map(st=>`<div class="frow"><span>${st}</span><div class="fbar"><i class="d-${st.replace(" ","")}" style="width:${n(st)/mx*100}%"></i></div><b>${n(st)}</b></div>`).join("")}</div>
   <div class="panel"><h2>Interview mendatang</h2>${up.slice(0,6).map(u=>`<div class="uprow" data-card="${u.c.id}"><span><b>${esc(u.c.name)}</b><div class="sub">Interview ${u.t}${u.j.by?", "+esc(u.j.by):""}</div></span><span class="sub" style="text-align:right">${esc(fmtTgl(u.j.tgl,u.j.jam))}</span></div>`).join("")||'<p class="sub">Belum ada interview terjadwal.</p>'}</div></div>
   <div class="panel" style="margin-top:14px"><h2>Per posisi</h2><div class="wrap"><table style="min-width:560px"><thead><tr><th>Posisi</th><th>Pelamar</th>${STATUS.map(st=>`<th>${st}</th>`).join("")}<th>Rata-rata sampai keputusan</th></tr></thead><tbody>${ps.map(q=>row(q,cs.filter(c=>c.posisi===q))).join("")}${row("Semua posisi",cs)}</tbody></table></div><p class="hint">Waktu sampai keputusan dihitung dari tanggal melamar sampai status diubah menjadi Lolos atau Ditolak.</p></div>`}
@@ -591,9 +614,9 @@ function render(){
 function meNm(){const em=S.email||"";return (em.split("@")[0].replace(/[._-]+/g," ").trim()||"Pengguna").replace(/\b\w/g,c=>c.toUpperCase())}
 function fmtDT(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("id-ID",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}
 function applyStatus(c,val,alasan){
-  c.status=val;stampDecision(c);const x=ex(c);
+  c.status=val;stampDecision(c);const x=ex(c);x.tglStatus=today();
   if(val==="Lolos"||val==="Ditolak"){if(alasan!==undefined){x.alasan=alasan;x.alasanOleh=meNm();x.alasanEmail=S.email||"";x.alasanTgl=new Date().toISOString()}}
-  else{x.alasan="";x.alasanOleh="";x.alasanEmail="";x.alasanTgl=""}
+  else if(val!=="Pelatihan"){x.alasan="";x.alasanOleh="";x.alasanEmail="";x.alasanTgl=""}
   dbSaveCand(c);render();if(openId===c.id)renderModal();$("msg").textContent=c.name+" dipindah ke "+val+"."}
 function setStatus(id,val){if(S.isHR===false)return;const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;if(val==="Lolos"||val==="Ditolak"){askDecision(c,val);return}applyStatus(c,val)}
 function askDecision(c,val){
