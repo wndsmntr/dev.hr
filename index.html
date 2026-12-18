@@ -100,7 +100,7 @@ button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .colhead{display:flex;align-items:center;gap:8px;padding:2px 4px 10px;font-size:14px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
 .cnt{margin-left:auto;font-size:12px;color:var(--muted);background:var(--surface);border-radius:99px;padding:0 8px}
-.d-Baru{background:var(--muted)}.d-InterviewHRD{background:var(--info)}.d-InterviewUser{background:var(--warn)}.d-Lolos{background:var(--ok)}.d-Ditolak{background:var(--bad)}.d-Pelatihan{background:var(--accent)}
+.d-Baru{background:var(--muted)}.d-InterviewHRD{background:var(--info)}.d-InterviewUser{background:var(--warn)}.d-Lolos{background:var(--ok)}.d-Ditolak{background:var(--bad)}.d-Pelatihan{background:var(--accent)}.d-Diterima{background:var(--ok)}
 .cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(100dvh - 250px);min-height:70px}
 .colempty{font-size:13px;color:var(--muted);text-align:center;padding:18px 6px;border:1px dashed var(--line);border-radius:10px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);cursor:pointer;transition:transform .12s,box-shadow .12s}
@@ -185,7 +185,7 @@ dialog#cand[open]{display:flex;flex-direction:column}
 .note .ntxt{white-space:pre-wrap;margin-top:4px}
 .reason{font-size:12px;color:var(--muted);margin:2px 0 6px}
 .decbox{border-left:4px solid var(--muted);border-radius:8px;padding:8px 12px 12px;margin:12px 0;background:var(--surface);border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.decbox.Lolos{border-left-color:var(--ok)}.decbox.Ditolak{border-left-color:var(--bad)}.decbox.Pelatihan{border-left-color:var(--ok)}
+.decbox.Lolos{border-left-color:var(--ok)}.decbox.Ditolak{border-left-color:var(--bad)}.decbox.Pelatihan{border-left-color:var(--accent)}.decbox.Diterima{border-left-color:var(--ok)}
 .accrow{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;margin:0;font-size:14px;color:var(--ink)}
 .accrow input{width:auto}
 
@@ -301,8 +301,8 @@ dialog#cand[open]{display:flex;flex-direction:column}
 <script>
 if(window.top!==window.self){try{window.top.location=window.self.location}catch(e){document.documentElement.innerHTML=""}}
 const SUPABASE_URL="https://hybavwvckijszxrrxpkl.supabase.co",SUPABASE_ANON_KEY="sb_publishable_qBvB9oHZLRpFDjjtB4i_HQ_ixQqBFcf";
-const STATUS=["Baru","Interview HRD","Interview User","Lolos","Pelatihan","Ditolak"];
-const BOARD={cand:["Baru"],int:["Interview HRD","Interview User","Lolos","Pelatihan","Ditolak"]};
+const STATUS=["Baru","Interview HRD","Interview User","Lolos","Pelatihan","Diterima","Ditolak"];
+const BOARD={cand:["Baru"],int:["Interview HRD","Interview User","Lolos","Pelatihan","Diterima","Ditolak"]};
 const DEF={job:{title:"Staff HRD",kw:"recruitment:2\npayroll:2\nbpjs:1\nexcel:1\nonboarding:0\nkomunikasi:0",yrs:2,edu:3},cands:[]};
 let S=JSON.parse(JSON.stringify(DEF)), filter="Semua", openId=null, posFilter="";
 const $=id=>document.getElementById(id);
@@ -407,6 +407,7 @@ function showSum(id){
   for(const k in sec)h+=`<div class="sumsec">${k} (cuplikan dari CV)</div><div class="sub">${sec[k].map(esc).join("<br>")}</div>`;
   if(!Object.keys(sec).length)h+=`<p class="sub">Bagian pengalaman, pendidikan, dan keahlian tidak terdeteksi otomatis di CV ini.</p>`;
   if(ex(c).alasan)h+=`<div class="sumsec">Keterangan ${c.status==="Ditolak"?"ditolak":"diloloskan"}</div><p>${esc(ex(c).alasan)}</p><p class="sub">Oleh ${esc(ex(c).alasanOleh||"-")}</p>`;
+  if(pelRange(ex(c))||ex(c).pelHasil||ex(c).pelCatatan)h+=`<div class="sumsec">Pelatihan</div><p>${esc(pelRange(ex(c))||"Tanggal belum diisi")}. Hasil: <b>${esc(ex(c).pelHasil||"belum ada")}</b>${ex(c).pelCatatan?". "+esc(ex(c).pelCatatan):""}</p>${c.status==="Diterima"?"<p class=\"sub\">Status akhir: Diterima.</p>":""}`;
   if((ex(c).catatan||[]).length)h+=`<div class="sumsec">Catatan</div><ul>${ex(c).catatan.map(n=>`<li>${n.peran==="user"?"User":"HRD"} ${esc(n.oleh||"-")}: ${esc(n.teks)}</li>`).join("")}</ul>`;
   if(STG.some(t=>{const n=nl(c,t);return avgN(n)||n.rek||n.cat}))h+=`<div class="sumsec">Hasil interview</div><ul>${STG.map(t=>{const n=nl(c,t),a=avgN(n);return a||n.rek||n.cat?`<li>Interview ${t}${n.by?" ("+esc(n.by)+")":""}: ${a?"rata-rata "+a.toFixed(1)+"/"+maxN(n):"belum ada nilai"}${n.rek?", "+esc(n.rek):""}${n.cat?". "+esc(n.cat):""}</li>`:""}).join("")}</ul>`;
   if((c.refs||[]).length)h+=`<div class="sumsec">Referensi kerja sebelumnya</div><ul>${c.refs.map(r=>`<li>${esc(r.nama||"(tanpa nama)")}${r.perusahaan?", "+esc(r.perusahaan):""} (${esc(r.jabatan||"")}): ${esc(r.status)}${r.catatan?". "+esc(r.catatan):""}</li>`).join("")}</ul>`;
@@ -493,7 +494,7 @@ const DEFTPL=[
 const tpls=()=>(S.settings&&S.settings.templates)||DEFTPL;
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function ex(c){c.extra=c.extra||{};return c.extra}
-function stampDecision(c){const x=ex(c);x.keputusan=(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Ditolak")?(x.keputusan||today()):""}
+function stampDecision(c){const x=ex(c);x.keputusan=(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Diterima"||c.status==="Ditolak")?(x.keputusan||today()):""}
 function talentBadge(c){const x=ex(c);return x.talent?`<div class="sub" style="color:var(--info)">Talent pool${x.label?": "+esc(x.label):""}</div>`:""}
 function fillTpl(c,t){const st=STG.find(q=>jd(c,q).tgl)||"HRD",j=jd(c,st),m={nama:c.name,posisi:c.posisi||S.job.title,tahap:st,tanggal:fmtTgl(j.tgl,j.jam,1)||"(tanggal belum diisi)",tempat:j.tempat||"(tempat belum diisi)",mulai:fmtTgl(ex(c).mulai)||"(tanggal mulai belum diisi)"};return t.isi.replace(/\{(\w+)\}/g,(a,k)=>k in m?m[k]:a)}
 function msgHtml(c){return `<div class="sumsec" style="margin-top:16px">Kirim pesan WhatsApp</div><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="tplsel-${c.id}" style="width:auto;flex:1;min-width:160px">${tpls().map((t,i)=>`<option value="${i}">${esc(t.nama)}</option>`).join("")}</select><button data-tpl="${c.id}">Buka di WhatsApp</button></div><p class="hint">Isi pesan diatur lewat tombol Template pesan.</p>`}
@@ -513,7 +514,7 @@ function todoData(){
     else if(j.tgl<td&&c.status==="Interview "+t&&!avgN(nl(c,t))&&!nl(c,t).rek)h.missed.push({c,t,j,n:dayDiff(td,j.tgl)})}));
   h.today.sort((a,b)=>(a.j.jam||"99").localeCompare(b.j.jam||"99"));h.missed.sort((a,b)=>b.n-a.n);
   (S.src||[]).forEach(l=>{if(l.status!=="Aktif"||!l.tutup)return;const n=dayDiff(l.tutup,td);if(n<=DUE_SOON)h.jobs.push({l,n})});h.jobs.sort((a,b)=>a.n-b.n);
-  S.cands.forEach(c=>{if(["Pelatihan","Ditolak"].includes(c.status))return;const x=ex(c),since=x.tglStatus||x.tglMelamar;if(!since||!/^\d{4}-\d{2}-\d{2}$/.test(since))return;const n=dayDiff(td,since);if(n>=STALE_DAYS)h.stale.push({c,n})});h.stale.sort((a,b)=>b.n-a.n);
+  S.cands.forEach(c=>{if(["Pelatihan","Diterima","Ditolak"].includes(c.status))return;const x=ex(c),since=x.tglStatus||x.tglMelamar;if(!since||!/^\d{4}-\d{2}-\d{2}$/.test(since))return;const n=dayDiff(td,since);if(n>=STALE_DAYS)h.stale.push({c,n})});h.stale.sort((a,b)=>b.n-a.n);
   return h}
 function todoPanel(){
   const h=todoData(),total=h.today.length+h.missed.length+h.jobs.length+h.stale.length;
@@ -535,7 +536,7 @@ function renderDash(){
   up.sort((a,b)=>(a.j.tgl+(a.j.jam||"")).localeCompare(b.j.tgl+(b.j.jam||"")));
   const ps=posList();
   const row=(nm,a)=>`<tr><td>${esc(nm)}</td><td>${a.length}</td>${STATUS.map(st=>`<td>${a.filter(c=>c.status===st).length}</td>`).join("")}<td>${dys(a)}</td></tr>`;
-  $("vDash").innerHTML=`<div class="stats">${stat("Total pelamar",cs.length)}${stat("Baru",n("Baru"))}${stat("Dalam interview",n("Interview HRD")+n("Interview User"),"HRD "+n("Interview HRD")+", User "+n("Interview User"))}${stat("Lolos",n("Lolos"))}${stat("Pelatihan",n("Pelatihan"))}${stat("Ditolak",n("Ditolak"))}${stat("Talent pool",tl)}${stat("Rata-rata sampai keputusan",dys(cs))}</div>
+  $("vDash").innerHTML=`<div class="stats">${stat("Total pelamar",cs.length)}${stat("Baru",n("Baru"))}${stat("Dalam interview",n("Interview HRD")+n("Interview User"),"HRD "+n("Interview HRD")+", User "+n("Interview User"))}${stat("Lolos",n("Lolos"))}${stat("Pelatihan",n("Pelatihan"))}${stat("Diterima",n("Diterima"))}${stat("Ditolak",n("Ditolak"))}${stat("Talent pool",tl)}${stat("Rata-rata sampai keputusan",dys(cs))}</div>
   ${todoPanel()}
   <div class="dgrid2"><div class="panel"><h2>Alur kandidat</h2>${STATUS.map(st=>`<div class="frow"><span>${st}</span><div class="fbar"><i class="d-${st.replace(" ","")}" style="width:${n(st)/mx*100}%"></i></div><b>${n(st)}</b></div>`).join("")}</div>
   <div class="panel"><h2>Interview mendatang</h2>${up.slice(0,6).map(u=>`<div class="uprow" data-card="${u.c.id}"><span><b>${esc(u.c.name)}</b><div class="sub">Interview ${u.t}${u.j.by?", "+esc(u.j.by):""}</div></span><span class="sub" style="text-align:right">${esc(fmtTgl(u.j.tgl,u.j.jam))}</span></div>`).join("")||'<p class="sub">Belum ada interview terjadwal.</p>'}</div></div>
@@ -619,9 +620,10 @@ function cardHtml(c){
   const x=ex(c),tot=c.d.hit.length+c.d.miss.length;
   const jdl=STG.map(t=>{const j=jd(c,t);return j.tgl?`<span class="tag">${t} ${esc(fmtTgl(j.tgl,j.jam))}</span>`:""}).join("");
   const nv=STG.map(t=>{const a=avgN(nl(c,t));return a?`<span class="tag">Nilai ${t} ${a.toFixed(1)}</span>`:""}).join("");
+  const plt=(c.status==="Pelatihan"||c.status==="Diterima")?(pelRange(x)?`<span class="tag info">Pelatihan ${esc(pelRange(x))}</span>`:"")+(x.pelHasil?`<span class="tag">Hasil ${esc(x.pelHasil)}</span>`:""):"";
   return `<article class="card" draggable="${S.isHR===false?"false":"true"}" data-card="${c.id}" tabindex="0">
     <div class="chead"><span class="av" style="background:${avc(c.name)}">${esc(initials(c.name))}</span><div class="cn"><b>${esc(c.name)}</b><div class="sub">${esc(c.posisi||"Bagian belum diisi")}</div></div></div>
-    <div class="tags"><span class="tag">${c.d.hit.length}/${tot} kriteria</span>${c.d.y?`<span class="tag">${c.d.y} thn</span>`:""}${jdl}${nv}${(c.refs||[]).length?`<span class="tag">Referensi ${c.refs.length}</span>`:""}${dupOf(c)?`<span class="tag warn">Mungkin ganda</span>`:""}${x.talent?`<span class="tag info">Talent pool${x.label?": "+esc(x.label):""}</span>`:""}</div>
+    <div class="tags"><span class="tag">${c.d.hit.length}/${tot} kriteria</span>${c.d.y?`<span class="tag">${c.d.y} thn</span>`:""}${jdl}${nv}${plt}${(c.refs||[]).length?`<span class="tag">Referensi ${c.refs.length}</span>`:""}${dupOf(c)?`<span class="tag warn">Mungkin ganda</span>`:""}${x.talent?`<span class="tag info">Talent pool${x.label?": "+esc(x.label):""}</span>`:""}</div>
     ${reasonHtml(c)}<div class="cfoot"><select class="cardst" data-id="${c.id}" aria-label="Pindah status">${STATUS.map(st=>`<option ${st===c.status?"selected":""}>${st}</option>`).join("")}</select>${waLink(c)}</div></article>`}
 function render(){
   if(view==="dash")renderDash();
@@ -639,9 +641,11 @@ function fmtDT(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("i
 function applyStatus(c,val,alasan){
   c.status=val;stampDecision(c);const x=ex(c);x.tglStatus=today();
   if(val==="Lolos"||val==="Ditolak"){if(alasan!==undefined){x.alasan=alasan;x.alasanOleh=meNm();x.alasanEmail=S.email||"";x.alasanTgl=new Date().toISOString()}}
-  else if(val!=="Pelatihan"){x.alasan="";x.alasanOleh="";x.alasanEmail="";x.alasanTgl=""}
+  else if(val!=="Pelatihan"&&val!=="Diterima"){x.alasan="";x.alasanOleh="";x.alasanEmail="";x.alasanTgl=""}
   dbSaveCand(c);render();if(openId===c.id)renderModal();$("msg").textContent=c.name+" dipindah ke "+val+"."}
-function setStatus(id,val){if(S.isHR===false)return;const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;if(val==="Lolos"||val==="Ditolak"){askDecision(c,val);return}applyStatus(c,val)}
+function setStatus(id,val){if(S.isHR===false)return;const c=S.cands.find(x=>x.id===id);if(!c||c.status===val)return;if(val==="Lolos"||val==="Ditolak"){askDecision(c,val);return}
+  if(val==="Diterima"){const x=ex(c),why=!x.pelHasil?(c.status==="Pelatihan"?"isi hasil pelatihan dulu (tab Profil, bagian Pelatihan).":"pindahkan ke Pelatihan dan isi hasilnya dulu."):(x.pelMulai&&x.pelSelesai&&x.pelSelesai<x.pelMulai?"tanggal selesai pelatihan tidak boleh sebelum tanggal mulai.":"");if(why){$("msg").textContent=c.name+": "+why;render();return}}
+  applyStatus(c,val)}
 function askDecision(c,val){
   const lolos=val==="Lolos",pre=lolos?["Memenuhi kualifikasi","Hasil interview baik","Cocok dengan kebutuhan tim","Referensi positif"]:["Kualifikasi belum sesuai","Pengalaman kurang","Hasil interview kurang","Ekspektasi gaji tidak sesuai","Tidak hadir interview","Memilih kandidat lain"];
   showGen(`<h2>${lolos?"Keterangan diloloskan":"Alasan ditolak"}: ${esc(c.name)}</h2><p class="hint">Keterangan ini tersimpan bersama nama Anda (${esc(meNm())}) dan waktunya. Pilih alasan cepat atau tulis sendiri.</p><div>${pre.map(q=>`<button class="chip" data-pre="${esc(q)}">${esc(q)}</button>`).join("")}</div><label for="decTxt">Keterangan</label><textarea id="decTxt" style="min-height:90px"></textarea><p class="hint" id="decErr" style="color:var(--bad)"></p><p><button class="primary" id="decOk">Simpan dan pindahkan ke ${val}</button></p>`);
@@ -654,8 +658,21 @@ async function mutateNotes(c,fn){
   const cur=(r.data&&r.data.extra&&r.data.extra.catatan)||ex(c).catatan||[];
   ex(c).catatan=fn(cur);await dbSaveCand(c);render();if(openId===c.id)renderModal()}
 function addNote(c,teks){const n={id:"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),peran:S.isHR===false?"user":"hrd",oleh:meNm(),email:S.email||"",tgl:new Date().toISOString(),teks};return mutateNotes(c,a=>[...a,n])}
+const PEL_HASIL=[["","Belum ada hasil"],["Lulus","Lulus"],["Lulus dengan catatan","Lulus dengan catatan"],["Tidak lulus","Tidak lulus"]];
+const pelBad=x=>!!(x.pelMulai&&x.pelSelesai&&x.pelSelesai<x.pelMulai);
+function pelRange(x){return x.pelMulai&&x.pelSelesai?fmtTgl(x.pelMulai)+" – "+fmtTgl(x.pelSelesai):x.pelMulai?"mulai "+fmtTgl(x.pelMulai):x.pelSelesai?"selesai "+fmtTgl(x.pelSelesai):""}
+function pelatihanCard(c){
+  const x=ex(c);
+  if(!(c.status==="Pelatihan"||c.status==="Diterima"||x.pelMulai||x.pelSelesai||x.pelHasil||x.pelCatatan))return"";
+  const d=(k,l,extra)=>`<div><label for="${k}-${c.id}">${l}</label><input type="date" id="${k}-${c.id}" data-id="${c.id}" data-xf="${k}" value="${esc(x[k]||"")}" ${extra||""}></div>`;
+  const fin=c.status==="Diterima"?`<p class="sub" style="margin:8px 0 0"><b>Status akhir: Diterima</b>${x.tglStatus?" sejak "+esc(fmtTgl(x.tglStatus)):""}</p>`
+    :c.status==="Pelatihan"&&S.isHR!==false?`<p style="margin:10px 0 0"><button class="primary" data-setst="Diterima">Tandai Diterima</button></p><p class="hint">Isi hasil pelatihan dulu. Jika kandidat tidak lanjut, pindahkan ke Ditolak.</p>`:"";
+  return `<div class="decbox Pelatihan"><div class="sumsec" style="margin:4px 0 0">Pelatihan</div><div class="g2">${d("pelMulai","Tanggal mulai")}${d("pelSelesai","Tanggal selesai",x.pelMulai?'min="'+esc(x.pelMulai)+'"':"")}
+  <div><label for="pelHasil-${c.id}">Hasil pelatihan</label><select id="pelHasil-${c.id}" data-id="${c.id}" data-xf="pelHasil">${PEL_HASIL.map(([v,l])=>`<option value="${esc(v)}" ${v===(x.pelHasil||"")?"selected":""}>${l}</option>`).join("")}</select></div><div></div></div>
+  <label for="pelCatatan-${c.id}">Catatan hasil pelatihan</label><textarea id="pelCatatan-${c.id}" data-id="${c.id}" data-xf="pelCatatan" style="min-height:70px" placeholder="mis. nilai akhir, materi yang perlu diulang">${esc(x.pelCatatan||"")}</textarea>
+  <p class="hint" id="pelerr-${c.id}" style="color:var(--bad)">${pelBad(x)?"Tanggal selesai tidak boleh sebelum tanggal mulai.":""}</p>${fin}</div>`}
 function decisionCard(c){
-  if(!["Lolos","Pelatihan","Ditolak"].includes(c.status))return"";const x=ex(c);
+  if(!["Lolos","Pelatihan","Diterima","Ditolak"].includes(c.status))return"";const x=ex(c);
   return `<div class="decbox ${c.status}"><label for="alasan-${c.id}">Keterangan ${c.status==="Ditolak"?"ditolak":"diloloskan"}</label><textarea id="alasan-${c.id}" data-id="${c.id}" data-xf="alasan" style="min-height:70px">${esc(x.alasan||"")}</textarea><p class="sub" style="margin:4px 0 0">${x.alasanOleh?"Diputuskan oleh <b>"+esc(x.alasanOleh)+"</b> ("+esc(x.alasanEmail||"")+"), "+esc(fmtDT(x.alasanTgl)):"Belum ada keterangan. Tulis alasannya di atas."}</p></div>`}
 function noteItem(c,n){
   const mine=(n.email&&n.email===S.email)||S.role==="admin";
@@ -667,7 +684,7 @@ function catatanTab(c){
   <div class="sumsec">Catatan HRD (${hr.length+(c.note?1:0)})</div>${legacy}${hr.map(n=>noteItem(c,n)).join("")||(legacy?"":'<p class="sub">Belum ada catatan dari HRD.</p>')}
   <div class="sumsec">Catatan User (${us.length})</div>${us.map(n=>noteItem(c,n)).join("")||'<p class="sub">Belum ada catatan dari User.</p>'}`}
 function reasonHtml(c){
-  const x=ex(c),nn=(x.catatan||[]).length+(c.note?1:0),r=(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Ditolak")&&x.alasan?`<div class="reason" title="${esc(x.alasan)}">${esc(x.alasan.length>70?x.alasan.slice(0,70)+"…":x.alasan)}${x.alasanOleh?" ("+esc(x.alasanOleh)+")":""}</div>`:"";
+  const x=ex(c),nn=(x.catatan||[]).length+(c.note?1:0),r=(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Diterima"||c.status==="Ditolak")&&x.alasan?`<div class="reason" title="${esc(x.alasan)}">${esc(x.alasan.length>70?x.alasan.slice(0,70)+"…":x.alasan)}${x.alasanOleh?" ("+esc(x.alasanOleh)+")":""}</div>`:"";
   const na=S.isHR===false?0:(S.acc||[]).filter(a=>a.candidate_id===c.id).length;return r+(nn||na?`<div class="tags">${nn?`<span class="tag">Catatan ${nn}</span>`:""}${na?`<span class="tag info">Dibagikan ke ${na} user</span>`:""}</div>`:"")}
 async function loadAccess(){
   if(S.isHR===false)return;
@@ -786,6 +803,7 @@ function profilTab(c){
   <div class="sumsec">Kriteria belum terlihat (${c.d.miss.length})</div>${chips(c.d.miss,"n","Semua terpenuhi")}
   <p class="sub">Pendidikan terdeteksi: ${EDU[c.d.e]}.${syarat(c)}</p>
   ${decisionCard(c)}
+  ${pelatihanCard(c)}
   ${extraHtml(c)}
   <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><button data-sum="${c.id}">Lihat rangkuman CV</button><button class="danger" data-del="${c.id}">Hapus kandidat</button></p>`}
 function tabHtml(c){switch(S.tab){case"riwayat":return '<div id="hist"><p class="sub">Memuat riwayat…</p></div>';case"akses":return aksesTab(c);case"catatan":return catatanTab(c);case"cv":return cvTab(c);case"interview":return stagesHtml(c);case"ref":return refsHtml(c);case"pesan":return msgHtml(c)+'<p class="hint">Undangan interview per tahap ada di tab Interview.</p>';default:return profilTab(c)}}
@@ -832,7 +850,7 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="sfil"){srcFilter=el.value;renderSrc();return}
   if(d.accu){setAccess(d.id,d.accu,el.checked);return}
   if(el.classList.contains("cardst")){setStatus(d.id,el.value);return}
-  if(d.xf){if(el.type==="checkbox"){render();renderModal()}return}
+  if(d.xf){if(el.type==="checkbox"){render();renderModal()}else if(d.xf.startsWith("pel")){const c=S.cands.find(q=>q.id===d.id);if(c){const e=$("pelerr-"+d.id);if(e)e.textContent=pelBad(ex(c))?"Tanggal selesai tidak boleh sebelum tanggal mulai.":"";const en=$("pelSelesai-"+d.id);if(en)en.min=ex(c).pelMulai||"";render()}}return}
   if(d.rf){if(el.tagName==="SELECT")render();return}
   if(el.id==="fpos"){posFilter=el.value;const i=S.jobs.findIndex(j=>j.title===el.value);if(el.value&&i>=0)selectJob(i);render();return}
   if(el.id==="ps"){const c=S.cands.find(x=>x.id===d.id);if(c){c.posisi=el.value;score(c);dbSaveCand(c)}render();renderModal();return}
@@ -897,16 +915,17 @@ const XL_HEAD=["NO","TGL MELAMAR","NAMA","EMAIL","NO. HANDPHONE","POSISI","SUMBE
 const ISO=/^\d{4}-\d{2}-\d{2}$/;
 const dmy=v=>ISO.test(v)?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):(v||"");
 function exportRows(){
-  const rank={"Baru":0,"Interview HRD":1,"Interview User":2,"Lolos":3,"Pelatihan":3,"Ditolak":-1};
+  const rank={"Baru":0,"Interview HRD":1,"Interview User":2,"Lolos":3,"Pelatihan":3,"Diterima":3,"Ditolak":-1};
   const list=[...S.cands].sort((a,b)=>(ex(a).tglMelamar||"9999").localeCompare(ex(b).tglMelamar||"9999"));
   return list.map((c,i)=>{
     const x=ex(c);
     const tahap=(t,need)=>{const j=jd(c,t);return j.tgl||(rank[c.status]>=need?"V":"")};
     const cat=[];
-    if(x.alasan&&(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Ditolak"))cat.push((c.status==="Ditolak"?"Ditolak: ":"Lolos: ")+x.alasan+(x.alasanOleh?" ("+x.alasanOleh+")":""));
+    if(x.alasan&&(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Diterima"||c.status==="Ditolak"))cat.push((c.status==="Ditolak"?"Ditolak: ":"Lolos: ")+x.alasan+(x.alasanOleh?" ("+x.alasanOleh+")":""));
+    if(pelRange(x)||x.pelHasil)cat.push("Pelatihan"+(pelRange(x)?" "+pelRange(x):"")+(x.pelHasil?", hasil "+x.pelHasil:"")+(x.pelCatatan?" ("+x.pelCatatan+")":"")+(c.status==="Diterima"?", status akhir Diterima":""));
     if(c.note)cat.push(c.note);
     (x.catatan||[]).forEach(n=>cat.push((n.peran==="user"?"User":"HRD")+(n.oleh?" "+n.oleh:"")+": "+n.teks));
-    return [i+1,x.tglMelamar||"",c.name||"",c.email||"",c.phone||"",c.posisi||"",x.sumber||"",tahap("HRD",1),tahap("User",2),(c.status==="Lolos"||c.status==="Pelatihan")?(x.keputusan||"V"):"",c.status==="Ditolak"?(x.keputusan||"V"):"",cat]})}
+    return [i+1,x.tglMelamar||"",c.name||"",c.email||"",c.phone||"",c.posisi||"",x.sumber||"",tahap("HRD",1),tahap("User",2),(c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Diterima")?(x.keputusan||"V"):"",c.status==="Ditolak"?(x.keputusan||"V"):"",cat]})}
 function csvData(sep){
   const cell=v=>{let t=String(v??"");if(/^\s*[=+\-@]/.test(t)&&!/^\+?[\d\s-]{6,}$/.test(t))t="'"+t;return sep===","?'"'+t.replace(/"/g,'""')+'"':t.replace(/[\t\r\n]+/g," ")};
   const rows=exportRows().map(r=>r.map((v,k)=>k===11?v.join(" | "):(k===1||k>=7&&k<=10)?dmy(v):v));
@@ -978,7 +997,7 @@ function renderSrc(){
   const tayang=aktif.reduce((n,l)=>n+l.kanal.filter(k=>k.status==="Tayang").length,0);
   const stat=(l,v,s)=>`<div class="stat"><div class="sub">${l}</div><div class="num">${v}</div>${s?`<div class="sub">${s}</div>`:""}</div>`;
   const card=l=>{
-    const cs=srcCands(l),lolos=cs.filter(c=>c.status==="Lolos"||c.status==="Pelatihan").length,late=l.status==="Aktif"&&l.tutup&&l.tutup<td;
+    const cs=srcCands(l),lolos=cs.filter(c=>c.status==="Lolos"||c.status==="Pelatihan"||c.status==="Diterima").length,late=l.status==="Aktif"&&l.tutup&&l.tutup<td;
     const tg=l.status==="Aktif"?"tag info":l.status==="Ditutup"?"tag warn":"tag";
     const chips=l.kanal.map(k=>`<span class="chip">${esc(k.tipe)} · ${esc(k.nama)}${k.tautan&&okUrl(k.tautan)?` <a href="${esc(k.tautan)}" target="_blank" rel="noopener noreferrer" aria-label="Buka tautan ${esc(k.nama)}">↗</a>`:""} <span class="sub">${srcKanalCount(l,k)} pelamar</span></span>`).join("");
     return `<div class="card" data-src="${esc(l.id)}" tabindex="0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(l.posisi)}</b><span class="${tg}">${esc(l.status)}</span>${late?'<span class="tag warn">Lewat batas</span>':""}<span class="spacer"></span><span class="sub">Dibutuhkan ${l.butuh}</span></div>
